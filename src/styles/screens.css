@@ -310,3 +310,96 @@
   .card-thumb{height:auto; aspect-ratio:16/9}
   .card-thumb-ph{height:auto; aspect-ratio:16/9}
 }
+
+/* ================= Alpha 0.3 — three-section panel ================= */
+.pnav{
+  display:flex; gap:4px; padding:8px 8px 6px; flex:none;
+  border-bottom:1px solid var(--line); background:var(--bg1);
+}
+.pnav-btn{
+  flex:1; display:flex; align-items:center; justify-content:center; gap:6px;
+  height:34px; padding:0 6px; border:1px solid transparent; border-radius:var(--r-sm);
+  background:transparent; color:var(--txt3);
+  font:inherit; font-size:11.5px; font-weight:640; letter-spacing:.08em; text-transform:uppercase;
+  cursor:pointer; transition:background-color var(--tr), color var(--tr), border-color var(--tr);
+}
+.pnav-btn:hover{color:var(--txt); background:var(--bg2)}
+.pnav-btn.on{background:var(--bg3); border-color:var(--line2); color:var(--txt); box-shadow:inset 2px 0 0 var(--white)}
+.pnav-btn span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.psec{flex:1; min-height:0; display:flex; flex-direction:column}
+.psec[hidden]{display:none}
+.np-listwrap{flex:1; min-height:0; display:flex; flex-direction:column; position:relative}
+.np-empty{
+  flex:1; min-height:120px; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:8px; text-align:center; color:var(--txt3); padding:20px;
+}
+
+/* ---------- properties (grouped inspector) ---------- */
+.props-body{flex:1; overflow:auto; padding:10px 12px 16px; display:flex; flex-direction:column; gap:12px; min-height:0}
+.prop-group{border:1px solid var(--line); border-radius:var(--r-md); background:var(--bg1); padding:10px 10px 12px}
+.prop-group-title{font-size:10.5px; font-weight:660; letter-spacing:.14em; text-transform:uppercase; color:var(--txt3); margin:0 0 8px 2px}
+.prop-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+
+/* ---------- scripts list ---------- */
+.scr-row{
+  display:flex; align-items:center; gap:8px; min-height:44px; padding:4px 8px; flex:none;
+  border-radius:6px; border:1px solid transparent; color:var(--txt2); cursor:pointer;
+  transition:background-color var(--tr), color var(--tr), border-color var(--tr);
+}
+.scr-row:hover{background:var(--bg2); color:var(--txt)}
+.scr-row.sel{background:var(--bg3); border-color:var(--line2); color:var(--txt); box-shadow:inset 2px 0 0 var(--white)}
+.scr-row .n-ic{color:var(--txt3); flex:none; display:flex}
+.scr-row .scr-main{flex:1; min-width:0; display:flex; flex-direction:column}
+.scr-row .n-name{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13.5px}
+.scr-row .scr-target{color:var(--txt3); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+
+/* ---------- visual script workspace ---------- */
+.se-toolbar{display:flex; align-items:center; gap:6px; padding:8px 10px; flex:none; border-bottom:1px solid var(--line)}
+.se-toolbar .grow{flex:1; min-width:6px}
+.se-toolbar .name-btn{max-width:140px; height:32px}
+.se-cap{padding:6px 12px 2px}
+.se-warn span{font-size:12px; font-weight:600}
+.se-warn.bad{color:var(--txt); border-color:var(--line3); background:var(--bg3)}
+.se-blocks{flex:1; overflow:auto; padding:10px 10px 20px; display:flex; flex-direction:column; gap:10px; min-height:0}
+
+.blk{border:1px solid var(--line2); border-radius:var(--r-md); background:var(--bg2); overflow:hidden}
+.blk.err{border-color:var(--white); box-shadow:inset 0 0 0 1px rgba(245,245,247,.35)}
+.blk.sel{outline:1.5px solid rgba(245,245,247,.9); outline-offset:1px}
+.blk-head{display:flex; align-items:center; gap:6px; padding:7px 8px; background:var(--bg3); border-bottom:1px solid var(--line)}
+.blk-badge{
+  flex:none; font-size:9px; font-weight:700; letter-spacing:.12em; padding:2px 6px;
+  border:1px solid var(--line3); border-radius:4px; color:var(--txt2);
+}
+.blk-badge.content{color:var(--txt3)}
+.blk-decl{flex:1; min-width:0; display:flex; align-items:center; gap:2px; flex-wrap:wrap; padding:2px; border-radius:4px}
+.blk-decl.clickable{cursor:pointer}
+.blk-decl.clickable:hover{background:var(--bg4)}
+.tok{font-family:var(--mono); font-size:12.5px; color:var(--txt); white-space:nowrap}
+.tok.strong{font-weight:640}
+.tok-in{
+  height:26px; padding:0 6px; font-size:12.5px; font-family:var(--mono);
+  min-width:0; flex:1 1 60px; background:var(--bg1); border-radius:5px;
+}
+select.tok-in{flex:0 0 auto; padding-right:22px}
+.blk-lock{color:var(--txt3); display:flex; padding:0 4px}
+.blk-err{color:var(--txt); font-size:11.5px; padding:0 10px 8px; display:none}
+.blk.err .blk-err{display:block}
+.blk-err:empty{display:none}
+.blk-children{
+  margin:8px; padding:8px; display:flex; flex-direction:column; gap:8px;
+  border:1px dashed var(--line3); border-radius:var(--r-sm); background:var(--bg1);
+}
+.blk-children-label{font-size:10px; font-weight:640; letter-spacing:.12em; text-transform:uppercase; color:var(--txt3)}
+.blk-children .blk{background:var(--bg2)}
+.blk-empty-hint{color:var(--txt3); font-size:12px; text-align:center; padding:6px 0}
+.blk-add{align-self:flex-start}
+
+/* popover labels + disabled items */
+.pop-label{padding:6px 10px 4px; font-size:10px; font-weight:660; letter-spacing:.14em; text-transform:uppercase; color:var(--txt3)}
+.pop-item.disabled{opacity:.4; cursor:default}
+.pop-item.disabled:hover{background:transparent; color:var(--txt3)}
+
+@media(max-width:880px){
+  .pnav-btn span{display:none}
+  .pnav-btn{justify-content:center}
+}

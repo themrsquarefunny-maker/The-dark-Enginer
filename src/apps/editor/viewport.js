@@ -10,7 +10,12 @@ import { loadSettings } from '../../core/settings.js';
 const TOOL_LIST = ['pan', 'select', 'move', 'scale', 'rotate'];
 
 export function applyNodeStyle(elm, n){
-  elm.style.transform = 'translate(' + n.x + 'px, ' + n.y + 'px) rotate(' + (n.rot || 0) + 'deg)';
+  const sx = n.sx == null ? 1 : n.sx;
+  const sy = n.sy == null ? 1 : n.sy;
+  elm.style.transform = 'translate(' + n.x + 'px, ' + n.y + 'px) rotate(' + (n.rot || 0) + 'deg) scale(' + sx + ',' + sy + ')';
+  // handle counter-scaling (keeps handles constant-size under node scale)
+  elm.style.setProperty('--nsx', sx);
+  elm.style.setProperty('--nsy', sy);
   elm.style.width = n.w + 'px';
   elm.style.height = n.h + 'px';
 }
@@ -132,9 +137,11 @@ export function mountViewport(host, ctrl){
   let activeGesture = null; // { cancel() } — canceled by tool switch / pinch
 
   // Generic single-pointer drag. compute(dx, dy, ev) -> {node, patch}|null.
-  // Base values are captured at gesture start; final frame is flushed
-  // synchronously on release, then committed to history.
-  function track(targetEl, e, compute, before, label){
+  // Base values are captured at gesture start; a screen-space dead zone
+  // (default 4px) separates clicks/taps from drags so selecting or tapping
+  // a node never modifies it; the final frame is flushed synchronously on
+  // release, then committed to history once.
+  function track(targetEl, e, compute, before, label, threshold = 4){
     try{ targetEl.setPointerCapture(e.pointerId); }catch(err){}
     const sx = e.clientX, sy = e.clientY;
     let moved = false, raf = 0, pending = null;
@@ -145,7 +152,10 @@ export function mountViewport(host, ctrl){
       pending = null;
     };
     const move = (ev) => {
-      const next = compute(ev.clientX - sx, ev.clientY - sy, ev);
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if(!moved && Math.hypot(dx, dy) < threshold) return; // tap/click, not a drag
+      moved = true;
+      const next = compute(dx, dy, ev);
       if(next){ pending = next; if(!raf) raf = requestAnimationFrame(flush); }
     };
     const finish = (commit) => {
@@ -170,11 +180,14 @@ export function mountViewport(host, ctrl){
   }
 
   // ---------- tools ----------
+  // Node pointerdowns intentionally DO NOT start canvas pan and DO NOT stop
+  // propagation: the stage-level handler is the single pan initiator (tool
+  // must be 'pan'), so a drag over a node can never double-attach a pan.
   function onNodeDown(e, node, elm){
     if(ctrl.mode() !== 'edit') return;
     if(e.pointerType === 'mouse' && e.button !== 0) return;
     const tool = ctrl.tool();
-    if(tool === 'pan'){ startPan(e); return; }
+    if(tool === 'pan') return; // stage handler pans; selection untouched
     if(!els.get(node.id)) return;
     ctrl.select(node.id);
     if(tool === 'move'){
@@ -227,9 +240,10 @@ export function mountViewport(host, ctrl){
     const orig = { rot: node.rot || 0 };
     const cx = node.x + node.w / 2;
     const cy = node.y + node.h / 2;
-    rotChip.style.display = 'block';
+    let chipShown = false;
     track(stage, e,
       (dx, dy, ev) => {
+        if(!chipShown){ rotChip.style.display = 'block'; chipShown = true; }
         const p = stageToCanvas(ev.clientX, ev.clientY);
         let deg = Math.atan2(p.y - cy, p.x - cx) * 180 / Math.PI + 90;
         if(ctrl.toolOptions().snapRotate) deg = Math.round(deg / 15) * 15;
@@ -240,7 +254,7 @@ export function mountViewport(host, ctrl){
         rotChip.textContent = Math.round(deg) + '°';
         return { node, patch: { rot: deg } };
       },
-      { node, patch: orig }, 'Rotate node');
+      { node, patch: orig }, 'Rotate node', 6); // larger dead zone: taps never twist the node
     // hide chip when the gesture ends for any reason
     const done = () => { rotChip.style.display = 'none'; stage.removeEventListener('pointerup', done); stage.removeEventListener('pointercancel', done); };
     stage.addEventListener('pointerup', done);

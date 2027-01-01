@@ -38,9 +38,10 @@ python3 -m http.server 8080
 
 - **Main menu** — logo, Create Project, Recent Projects, Project Library, Settings, About, Exit.
 - **Project library** — cards with thumbnail, name and modification info; play, edit, rename, duplicate, delete (with confirmation), search and sorting; projects persist in browser local storage.
-- **Editor Alpha 0.2** — Godot-inspired horizontal layout with a deduplicated top bar (back · save · workspace selector · project/editor settings) and an editing toolbar: navigate (pan), select, move, scale (corner handles, optional keep-ratio) and rotate (rotation handle with live degrees, optional 15° snap), plus undo/redo and zoom controls (−/+/fit/reset, pinch and wheel zoom).
+- **Editor Alpha 0.3** — Godot-inspired horizontal layout with a deduplicated top bar (back · save · workspace selector · project/editor settings), an editing toolbar (navigate, select, move, scale with keep-ratio, rotate with live degrees) and a **three-section panel**: Nodes (hierarchy + add/delete), Scripts (visual script list) and Properties (grouped inspector with position, size, scale X/Y and rotation). Tap-vs-drag input separation means selecting never moves or pans the canvas.
 - **Game Preview** — dedicated panel with session clock (play/pause/resume/restart/stop), resizable window, orientation and fit/fill/stretch scaling modes, and fullscreen where the platform supports it (honest fallback otherwise).
-- **Node system** — the first supported type is `Image` (position, size, rotation persist with the project); the node-type registry (`src/core/project.js`) is the extension point for future types.
+- **Visual Scripting foundation (editing only)** — scripts extend a node and are edited through real visual blocks: mandatory **Extend Node**, **func _iniciar()**, custom `func name(parameters):` declarations, **variables** and **connectors** (`pulsar.conectar(target)` / `alternar.conectar(target)` with fixed syntax). Structural validation enforces Extend-Node-first, valid identifiers, connector rules and block placement. Blocks, order and nesting persist with the project. **Nothing executes yet** — runtime support arrives in a future alpha.
+- **Node system** — the first supported type is `Image` (position, size, scale, rotation persist with the project); the node-type registry (`src/core/project.js`) is the extension point for future types.
 
 Source layout: `src/core` (headless model, storage, history, settings), `src/ui` (shared components), `src/apps` (menu, library, editor).
 

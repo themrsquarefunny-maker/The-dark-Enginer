@@ -137,6 +137,12 @@ export function mount(root, { id, play = false } = {}){
     deleteNode(nid){
       const r = removeNodeRaw(nid);
       if(!r) return;
+      // scripts extending this node lose their target (Extend block flags it)
+      let touched = false;
+      for(const s of project.scripts || []){
+        if(s.targetNodeId === nid){ s.targetNodeId = null; touched = true; }
+      }
+      if(touched) busE.emit('scripts:changed', {});
       commit({
         label:'Delete node',
         undo: () => addNodeRaw(r.node, r.index),

@@ -23,11 +23,13 @@ export function renderThumbnail(project, width = 320){
       const im = new Image();
       im.onload = () => {
         if(cancelled) return;
-        // position + rotation (rotation pivots on the node center)
+        // position + rotation + scale (rotation pivots on the node center)
+        const sx = n.sx == null ? 1 : n.sx;
+        const sy = n.sy == null ? 1 : n.sy;
         g.save();
         g.translate((n.x + n.w / 2) * scale, (n.y + n.h / 2) * scale);
         g.rotate(((n.rot || 0) * Math.PI) / 180);
-        g.drawImage(im, (-n.w / 2) * scale, (-n.h / 2) * scale, n.w * scale, n.h * scale);
+        g.drawImage(im, (-n.w * sx / 2) * scale, (-n.h * sy / 2) * scale, n.w * sx * scale, n.h * sy * scale);
         g.restore();
         if(--pending === 0) finish();
       };

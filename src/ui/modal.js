@@ -109,16 +109,19 @@ export function promptDialog({ title, label = 'Name', value = '', placeholder = 
   });
 }
 
-// Popover menu anchored to a button. Items: {label, icon, onClick, danger} | {type:'sep'}
+// Popover menu anchored to a button. Items: {label, icon, onClick, danger, disabled}
+// | {type:'sep'} | {type:'label', label} (non-clickable section header).
 export function openPopover(anchor, items, { align = 'end' } = {}){
   const pop = el('div', { class:'pop', role:'menu' });
   for(const it of items){
     if(!it) continue;
     if(it.type === 'sep'){ pop.append(el('div', { class:'pop-sep' })); continue; }
-    const b = el('button', { class:'pop-item' + (it.danger ? ' danger' : ''), type:'button', role:'menuitem' });
+    if(it.type === 'label'){ pop.append(el('div', { class:'pop-label', text: it.label })); continue; }
+    const b = el('button', { class:'pop-item' + (it.danger ? ' danger' : '') + (it.disabled ? ' disabled' : ''), type:'button', role:'menuitem' });
+    if(it.disabled) b.disabled = true;
     if(it.icon) b.append(el('span', { html: icon(it.icon, 15) }));
     b.append(el('span', { text: it.label }));
-    b.addEventListener('click', () => { close(); if(it.onClick) it.onClick(); });
+    b.addEventListener('click', () => { if(it.disabled) return; close(); if(it.onClick) it.onClick(); });
     pop.append(b);
   }
   document.body.append(pop);

@@ -66,7 +66,7 @@ export function mount(root){
     el('div', { class:'menu-inner' },
       el('div', { class:'menu-logo', html: logo(84) }),
       el('h1', { class:'menu-title', text:'The Dark Enginer' }),
-      el('div', { class:'menu-ver', text:'Alpha 0.2' }),
+      el('div', { class:'menu-ver', text:'Alpha 0.3' }),
       list,
       el('div', { class:'menu-foot hint', text:'Projects are stored locally on this device. Nothing leaves your browser.' })
     )
