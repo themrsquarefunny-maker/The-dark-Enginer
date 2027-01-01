@@ -118,12 +118,13 @@ export function mountPanel(host, ctrl){
     const yIn = mkNum(n, 'y', 0, Math.max(0, project.canvas.height - n.h));
     const wIn = mkNum(n, 'w', 16, project.canvas.width);
     const hIn = mkNum(n, 'h', 16, project.canvas.height);
-    fields = { node:n, name:nameIn, x:xIn, y:yIn, w:wIn, h:hIn };
+    const rotIn = mkNum(n, 'rot', -360, 360);
+    fields = { node:n, name:nameIn, x:xIn, y:yIn, w:wIn, h:hIn, rot:rotIn };
     insp.append(
       el('div', { class:'field' }, el('label', { class:'field-label', text:'Name' }), nameIn),
       el('div', { class:'insp-grid' },
-        numField('X', xIn), numField('Y', yIn), numField('W', wIn), numField('H', hIn)),
-      el('div', { class:'insp-hint', text:'Values apply on Enter or blur. You can also drag the node in the viewport.' })
+        numField('X', xIn), numField('Y', yIn), numField('W', wIn), numField('H', hIn), numField('R°', rotIn)),
+      el('div', { class:'insp-hint', text:'Values apply on Enter or blur. Tools: navigate, select, move, scale and rotate above the viewport.' })
     );
   }
   function syncInspector(patchKeys){
@@ -137,6 +138,7 @@ export function mountPanel(host, ctrl){
     if(!patchKeys || patchKeys.includes('y')) sync(fields.y, 'y');
     if(!patchKeys || patchKeys.includes('w')) sync(fields.w, 'w');
     if(!patchKeys || patchKeys.includes('h')) sync(fields.h, 'h');
+    if(!patchKeys || patchKeys.includes('rot')) sync(fields.rot, 'rot');
   }
 
   // ----- subscriptions -----

@@ -80,9 +80,29 @@ jobs:
             "appId": "com.thedarkenginer.alpha",
             "appName": "The Dark Enginer",
             "webDir": "www",
-            "backgroundColor": "#060607"
+            "backgroundColor": "#060607",
+            "server": { "androidScheme": "https" }
           }
           JSON
+
+      - name: Bundle web app into a classic script (older-WebView compatibility)
+        run: |
+          cd wrapper
+          npm install --no-audit --no-fund --save-dev esbuild
+          # esbuild fails the build if any syntax exceeds the target —
+          # a machine check that the APK runs on old Android WebViews.
+          npx esbuild www/src/main.js --bundle --minify \
+            --target=chrome58 --outfile=www/dist/app.js
+          node -e "
+            const fs = require('fs');
+            let h = fs.readFileSync('www/index.html', 'utf8');
+            const mod = '<script type=\"module\" src=\"./src/main.js\"></script>';
+            if(!h.includes(mod)){ console.error('module script tag not found'); process.exit(1); }
+            h = h.replace(mod, '<script src=\"./dist/app.js\" defer></script>');
+            if(h.includes('type=\"module\"')){ console.error('module tag still present'); process.exit(1); }
+            fs.writeFileSync('www/index.html', h);
+            console.log('index.html patched to classic bundle');
+          "
 
       - name: Scaffold Android project
         run: |
@@ -106,14 +126,14 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p apk
-          cp wrapper/android/app/build/outputs/apk/debug/app-debug.apk apk/TheDarkEnginer-alpha-0.1-debug.apk
+          cp wrapper/android/app/build/outputs/apk/debug/app-debug.apk apk/TheDarkEnginer-alpha-0.2-debug.apk
           ls -lh apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TheDarkEnginer-alpha-0.1-debug-apk
-          path: apk/TheDarkEnginer-alpha-0.1-debug.apk
+          name: TheDarkEnginer-alpha-0.2-debug-apk
+          path: apk/TheDarkEnginer-alpha-0.2-debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -122,7 +142,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "alpha-0.1-build.${{ github.run_number }}" \
-            apk/TheDarkEnginer-alpha-0.1-debug.apk \
-            --title "The Dark Enginer — Alpha 0.1 (build ${{ github.run_number }})" \
-            --notes "Functional debug APK of Interface Alpha 0.1 (Capacitor WebView). To install: download the APK, allow 'Install unknown apps' for your file manager, then open the APK. Projects are stored locally inside the app."
+          gh release create "alpha-0.2-build.${{ github.run_number }}" \
+            apk/TheDarkEnginer-alpha-0.2-debug.apk \
+            --title "The Dark Enginer — Alpha 0.2 (build ${{ github.run_number }})" \
+            --notes "Functional debug APK of Interface Alpha 0.2 (Capacitor WebView). To install: download the APK, allow 'Install unknown apps' for your file manager, then open the APK. Projects are stored locally inside the app."

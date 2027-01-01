@@ -6,6 +6,8 @@ const KEY = 'tde.settings.v1';
 const DEFAULTS = {
   autosaveOnExit: true,   // save automatically when leaving the editor
   reducedMotion: false,   // disable UI transitions and animations
+  showGrid: true,         // editor: dotted grid on the stage
+  fitOnOpen: true,        // editor: fit viewport zoom when opening a project
 };
 
 let cached = null;
@@ -16,6 +18,8 @@ export function loadSettings(){
   cached = {
     autosaveOnExit: raw.autosaveOnExit !== false,
     reducedMotion: raw.reducedMotion === true,
+    showGrid: raw.showGrid !== false,
+    fitOnOpen: raw.fitOnOpen !== false,
   };
   return { ...cached };
 }

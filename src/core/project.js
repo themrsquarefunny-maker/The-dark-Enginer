@@ -4,9 +4,11 @@
 // No DOM access here — pure data and validation.
 
 export const CANVAS_PRESETS = [
-  { id:'16-9', label:'Landscape 16:9', width:1280, height:720 },
-  { id:'1-1',  label:'Square 1:1',     width:1080, height:1080 },
-  { id:'9-16', label:'Portrait 9:16',  width:720,  height:1280 },
+  { id:'16-9',  label:'Landscape 16:9', width:1280, height:720 },
+  { id:'4-3',   label:'Classic 4:3',    width:1024, height:768 },
+  { id:'16-10', label:'Laptop 16:10',   width:1280, height:800 },
+  { id:'1-1',   label:'Square 1:1',     width:1080, height:1080 },
+  { id:'9-16',  label:'Portrait 9:16',  width:720,  height:1280 },
 ];
 
 export const NODE_TYPES = {
@@ -39,12 +41,20 @@ export function createNode(type, opts = {}){
     id: uid('node'),
     type,
     name: String(opts.name || t.label).slice(0,60),
-    x: clampInt(opts.x ?? 0, 0, 8192, 0),
-    y: clampInt(opts.y ?? 0, 0, 8192, 0),
-    w: clampInt(opts.w ?? d.w, 8, 4096, d.w),
-    h: clampInt(opts.h ?? d.h, 8, 4096, d.h),
+    x: clampInt(opts.x == null ? 0 : opts.x, 0, 8192, 0),
+    y: clampInt(opts.y == null ? 0 : opts.y, 0, 8192, 0),
+    w: clampInt(opts.w == null ? d.w : opts.w, 8, 4096, d.w),
+    h: clampInt(opts.h == null ? d.h : opts.h, 8, 4096, d.h),
+    rot: clampRot(opts.rot),
     src: typeof opts.src === 'string' ? opts.src : '',
   };
+}
+
+// rotation in degrees, kept in (-360, 360), rounded to 0.1
+function clampRot(v){
+  const n = Math.round(Number(v) * 10) / 10;
+  if(!Number.isFinite(n)) return 0;
+  return Math.max(-360, Math.min(360, n)) || 0;
 }
 
 export function createProject({ name = 'Untitled Project', presetId = '16-9' } = {}){

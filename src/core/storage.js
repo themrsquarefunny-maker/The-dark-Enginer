@@ -17,7 +17,7 @@ export const storageAvailable = (() => {
     localStorage.setItem(k, '1');
     localStorage.removeItem(k);
     return true;
-  }catch{ return false; }
+  }catch(err){ return false; }
 })();
 
 function getJSON(key, fallback){
@@ -28,17 +28,17 @@ function getJSON(key, fallback){
     }
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
-  }catch{ return fallback; }
+  }catch(err){ return fallback; }
 }
 
 function setJSON(key, val){
   if(!storageAvailable){ memMap.set(key, val); return true; }
   try{ localStorage.setItem(key, JSON.stringify(val)); return true; }
-  catch{ return false; }
+  catch(err){ return false; }
 }
 
 function removeKey(key){
-  if(storageAvailable){ try{ localStorage.removeItem(key); }catch{} }
+  if(storageAvailable){ try{ localStorage.removeItem(key); }catch(err){} }
   else memMap.delete(key);
 }
 
@@ -102,7 +102,8 @@ export function duplicateProject(id){
     updatedAt: now,
     nodes: src.nodes.map(n => ({ ...n, id: uid('node') })),
   };
-  const thumb = getIndex().find(e => e.id === id)?.thumbnail || null;
+  const prevEntry = getIndex().find(e => e.id === id);
+  const thumb = (prevEntry && prevEntry.thumbnail) || null;
   saveProject(copy, thumb);
   return copy;
 }
@@ -133,7 +134,7 @@ export function storageUsage(){
       if(!k || !k.startsWith('tde.')) continue;
       bytes += (k.length + (localStorage.getItem(k) || '').length) * 2; // UTF-16
     }
-  }catch{ return null; }
+  }catch(err){ return null; }
   return bytes;
 }
 

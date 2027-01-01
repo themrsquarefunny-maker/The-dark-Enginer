@@ -1,73 +1,120 @@
-// apps/editor/viewport.js — editable canvas workspace.
-// The project canvas has a logical size and is scaled to fit the stage;
-// nodes are absolutely positioned DOM elements moved with GPU-cheap
-// transforms. Drag/resize updates are rAF-batched and committed to
-// history once per gesture.
+// apps/editor/viewport.js — editable canvas workspace with editing tools.
+// Tools: navigate (pan) · select · move · scale · rotate.
+// The project canvas has a logical size; the view is a fit/zoom/pan
+// transform (cheap translate+scale). Node gestures are rAF-batched and
+// committed to history once per gesture. Pinch-zoom and wheel-zoom are
+// supported; two-finger input always wins over single-pointer gestures.
 import { el, clear, clamp } from '../../ui/dom.js';
+import { loadSettings } from '../../core/settings.js';
 
-export function buildNodeEl(node, { interactive = false, onPointerDown, onHandleDown } = {}){
-  const d = el('div', { class:'vp-node', dataset:{ id: node.id } });
-  applyStyle(d, node);
-  d.append(el('img', { src: node.src || '', alt: node.name, decoding:'async', draggable:'false' }));
-  if(interactive){
-    d.addEventListener('pointerdown', (e) => onPointerDown(e, node, d));
-    const h = el('div', { class:'vp-handle' });
-    h.addEventListener('pointerdown', (e) => onHandleDown(e, node, d));
-    d.append(h);
-  }
-  return d;
-}
+const TOOL_LIST = ['pan', 'select', 'move', 'scale', 'rotate'];
 
-function applyStyle(elm, n){
-  elm.style.transform = `translate(${n.x}px, ${n.y}px)`;
+export function applyNodeStyle(elm, n){
+  elm.style.transform = 'translate(' + n.x + 'px, ' + n.y + 'px) rotate(' + (n.rot || 0) + 'deg)';
   elm.style.width = n.w + 'px';
   elm.style.height = n.h + 'px';
 }
 
-// Scales the logical canvas to fit inside the stage (never upscaled past 1:1).
-export function fitCanvas(stageEl, cnvEl, cw, ch){
-  const r = stageEl.getBoundingClientRect();
-  const pad = 28;
-  let s = Math.min((r.width - pad * 2) / cw, (r.height - pad * 2) / ch, 1);
-  if(!Number.isFinite(s) || s <= 0) s = 0.05;
-  const ox = Math.round((r.width - cw * s) / 2);
-  const oy = Math.round((r.height - ch * s) / 2);
-  cnvEl.style.transform = `translate(${ox}px, ${oy}px) scale(${s})`;
-  return s;
+export function buildNodeEl(node, { interactive = false, onPointerDown, onHandleDown, onRotateDown } = {}){
+  const d = el('div', { class:'vp-node', dataset:{ id: node.id } });
+  applyNodeStyle(d, node);
+  d.append(el('img', { src: node.src || '', alt: node.name, decoding:'async', draggable:'false' }));
+  if(interactive){
+    d.addEventListener('pointerdown', (e) => onPointerDown(e, node, d));
+    const corners = ['tl', 'tr', 'bl', 'br'];
+    for(const c of corners){
+      const h = el('div', { class:'vp-handle', dataset:{ corner: c } });
+      h.addEventListener('pointerdown', (e) => onHandleDown(e, node, d, c));
+      d.append(h);
+    }
+    const rh = el('div', { class:'vp-rot' });
+    rh.addEventListener('pointerdown', (e) => onRotateDown(e, node, d));
+    d.append(rh);
+  }
+  return d;
 }
 
 export function mountViewport(host, ctrl){
   const project = ctrl.project;
   let cw = project.canvas.width;
   let ch = project.canvas.height;
-  let scale = 1;
+
+  // ----- view state (editor viewport ≠ project canvas size) -----
+  let s = 1;             // zoom
+  let ox = 0, oy = 0;    // fit offsets (computed)
+  let px = 0, py = 0;    // user pan offsets
+  let zoomMode = loadSettings().fitOnOpen ? 'fit' : 'free';
+  if(zoomMode === 'free'){ s = 1; }
 
   const emptyEl = el('div', { class:'cnv-empty', text:'Canvas is empty — add an Image node from the Nodes panel.' });
   const cnv = el('div', { class:'cnv' }, emptyEl);
   cnv.style.width = cw + 'px';
   cnv.style.height = ch + 'px';
   cnv.style.setProperty('--canvas-bg', project.canvas.background);
+  if(!loadSettings().showGrid) cnv.classList.add('no-grid');
   const chip = el('div', { class:'vp-chip', text:'' });
-  const stage = el('div', { class:'vp-stage' }, cnv, chip);
+  const rotChip = el('div', { class:'vp-rotchip', text:'' });
+  rotChip.style.display = 'none';
+  const stage = el('div', { class:'vp-stage' }, cnv, chip, rotChip);
   host.append(stage);
 
-  const els = new Map();
-
-  function fit(){
-    scale = fitCanvas(stage, cnv, cw, ch);
-    chip.textContent = Math.round(scale * 100) + '% · fit';
+  // ---------- view transform ----------
+  function setView(){
+    cnv.style.transform = 'translate(' + (ox + px) + 'px, ' + (oy + py) + 'px) scale(' + s + ')';
+    cnv.style.setProperty('--vs', s);
+    chip.textContent = Math.round(s * 100) + '%' + (zoomMode === 'fit' ? ' · fit' : '');
+    ctrl.busE.emit('view:changed', { zoom: s, mode: zoomMode });
   }
-  const ro = new ResizeObserver(() => requestAnimationFrame(fit));
-  ro.observe(stage);
-  requestAnimationFrame(fit);
+  function fitOffsets(){
+    const r = stage.getBoundingClientRect();
+    ox = Math.round((r.width - cw * s) / 2);
+    oy = Math.round((r.height - ch * s) / 2);
+  }
+  function fit(){
+    const r = stage.getBoundingClientRect();
+    const pad = 28;
+    let ns = Math.min((r.width - pad * 2) / cw, (r.height - pad * 2) / ch, 1);
+    if(!Number.isFinite(ns) || ns <= 0) ns = 0.05;
+    s = ns;
+    px = 0; py = 0;
+    zoomMode = 'fit';
+    fitOffsets();
+    setView();
+  }
+  function zoomTo(ns, cx, cy){
+    ns = clamp(ns, 0.05, 8);
+    const r = stage.getBoundingClientRect();
+    if(cx == null){ cx = r.width / 2; cy = r.height / 2; }
+    const ex = ox + px, ey = oy + py;
+    const k = ns / s;
+    px = (cx - (cx - ex) * k) - ox;
+    py = (cy - (cy - ey) * k) - oy;
+    s = ns;
+    zoomMode = 'free';
+    setView();
+  }
+  function stageToCanvas(clientX, clientY){
+    const r = stage.getBoundingClientRect();
+    return {
+      x: (clientX - r.left - (ox + px)) / s,
+      y: (clientY - r.top - (oy + py)) / s,
+    };
+  }
 
-  function updateEmpty(){ emptyEl.style.display = project.nodes.length ? 'none' : 'flex'; }
+  // ---------- node elements ----------
+  const els = new Map();
   function syncSelection(){
     const sel = ctrl.selectedId();
     for(const [id, e] of els) e.classList.toggle('sel', id === sel);
   }
+  function updateEmpty(){ emptyEl.style.display = project.nodes.length ? 'none' : 'flex'; }
   function makeEl(node){
-    return buildNodeEl(node, { interactive:true, onPointerDown: onNodeDown, onHandleDown: onHandleDown });
+    return buildNodeEl(node, {
+      interactive:true,
+      onPointerDown: onNodeDown,
+      onHandleDown: onHandleDown,
+      onRotateDown: onRotateDown,
+    });
   }
   function renderAll(){
     for(const e of els.values()) e.remove();
@@ -81,12 +128,14 @@ export function mountViewport(host, ctrl){
     updateEmpty();
   }
 
-  // ----- pointer interactions -----
-  // compute(origDx, origDy) -> {node, patch}; before = {node, patch: original values}.
-  // Base values are captured at gesture start (never the mutating node fields),
-  // and the final frame is flushed synchronously on release before committing.
-  function track(elm, e, compute, before){
-    try{ elm.setPointerCapture(e.pointerId); }catch{}
+  // ---------- gesture plumbing ----------
+  let activeGesture = null; // { cancel() } — canceled by tool switch / pinch
+
+  // Generic single-pointer drag. compute(dx, dy, ev) -> {node, patch}|null.
+  // Base values are captured at gesture start; final frame is flushed
+  // synchronously on release, then committed to history.
+  function track(targetEl, e, compute, before, label){
+    try{ targetEl.setPointerCapture(e.pointerId); }catch(err){}
     const sx = e.clientX, sy = e.clientY;
     let moved = false, raf = 0, pending = null;
     const flush = () => {
@@ -96,59 +145,212 @@ export function mountViewport(host, ctrl){
       pending = null;
     };
     const move = (ev) => {
-      if(!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
-      moved = true;
-      const next = compute((ev.clientX - sx) / scale, (ev.clientY - sy) / scale);
+      const next = compute(ev.clientX - sx, ev.clientY - sy, ev);
       if(next){ pending = next; if(!raf) raf = requestAnimationFrame(flush); }
     };
-    const up = () => {
-      elm.removeEventListener('pointermove', move);
-      elm.removeEventListener('pointerup', up);
-      elm.removeEventListener('pointercancel', up);
+    const finish = (commit) => {
+      targetEl.removeEventListener('pointermove', move);
+      targetEl.removeEventListener('pointerup', up);
+      targetEl.removeEventListener('pointercancel', up);
       if(raf){ cancelAnimationFrame(raf); raf = 0; }
-      if(pending){ ctrl.liveUpdate(pending.node, pending.patch); pending = null; }
-      if(moved) ctrl.endTransform(before.node, before.patch);
+      if(pending && commit){ ctrl.liveUpdate(pending.node, pending.patch); pending = null; }
+      if(moved && commit) ctrl.endTransform(before.node, before.patch, label);
+      if(activeGesture === g) activeGesture = null;
     };
-    elm.addEventListener('pointermove', move);
-    elm.addEventListener('pointerup', up);
-    elm.addEventListener('pointercancel', up);
+    const up = () => finish(true);
+    const g = {
+      cancel(){ finish(true); },
+      discard(){ finish(false); },
+    };
+    targetEl.addEventListener('pointermove', move);
+    targetEl.addEventListener('pointerup', up);
+    targetEl.addEventListener('pointercancel', up);
+    activeGesture = g;
+    return g;
   }
 
+  // ---------- tools ----------
   function onNodeDown(e, node, elm){
     if(ctrl.mode() !== 'edit') return;
     if(e.pointerType === 'mouse' && e.button !== 0) return;
-    e.stopPropagation();
+    const tool = ctrl.tool();
+    if(tool === 'pan'){ startPan(e); return; }
+    if(!els.get(node.id)) return;
     ctrl.select(node.id);
-    const orig = { x: node.x, y: node.y };
-    track(elm, e,
-      (dx, dy) => ({ node, patch: {
-        x: clamp(Math.round(orig.x + dx), 0, Math.max(0, cw - node.w)),
-        y: clamp(Math.round(orig.y + dy), 0, Math.max(0, ch - node.h)),
-      } }),
-      { node, patch: orig }
-    );
+    if(tool === 'move'){
+      const orig = { x: node.x, y: node.y };
+      track(stage, e,
+        (dx, dy) => ({ node, patch: {
+          x: clamp(Math.round(orig.x + dx / s), 0, Math.max(0, cw - node.w)),
+          y: clamp(Math.round(orig.y + dy / s), 0, Math.max(0, ch - node.h)),
+        } }),
+        { node, patch: orig }, 'Move node');
+    }
+    // select / scale / rotate: body tap only selects; handles drive gestures
   }
 
-  function onHandleDown(e, node, elm){
-    if(ctrl.mode() !== 'edit') return;
-    e.stopPropagation();
+  function onHandleDown(e, node, elm, corner){
+    if(ctrl.mode() !== 'edit' || ctrl.tool() !== 'scale') return;
     e.preventDefault();
-    const orig = { w: node.w, h: node.h };
-    track(elm, e,
-      (dx, dy) => ({ node, patch: {
-        w: clamp(Math.round(orig.w + dx), 16, Math.max(16, cw - node.x)),
-        h: clamp(Math.round(orig.h + dy), 16, Math.max(16, ch - node.y)),
-      } }),
-      { node, patch: orig }
-    );
+    const orig = { x: node.x, y: node.y, w: node.w, h: node.h };
+    const dirX = corner.indexOf('l') >= 0 ? -1 : 1;
+    const dirY = corner.indexOf('t') >= 0 ? -1 : 1;
+    const ax = dirX < 0 ? orig.x + orig.w : orig.x;  // anchor (opposite corner)
+    const ay = dirY < 0 ? orig.y + orig.h : orig.y;
+    track(stage, e,
+      (dx, dy) => {
+        let w = clamp(orig.w + (dx / s) * dirX, 16, dirX > 0 ? cw - ax : ax);
+        let h = clamp(orig.h + (dy / s) * dirY, 16, dirY > 0 ? ch - ay : ay);
+        if(ctrl.toolOptions().keepRatio){
+          // dominant axis drives the ratio so the gesture feels predictable
+          let f = Math.abs(dx) >= Math.abs(dy) ? w / orig.w : h / orig.h;
+          if(!Number.isFinite(f) || f <= 0) f = 1;
+          w = orig.w * f; h = orig.h * f;
+          const maxW = dirX > 0 ? cw - ax : ax;
+          const maxH = dirY > 0 ? ch - ay : ay;
+          if(w > maxW || w < 16) w = clamp(w, 16, maxW), h = w / orig.w * orig.h;
+          if(h > maxH || h < 16) h = clamp(h, 16, maxH), w = h / orig.h * orig.w;
+        }
+        w = Math.round(w); h = Math.round(h);
+        return { node, patch: {
+          x: dirX < 0 ? Math.round(ax - w) : ax,
+          y: dirY < 0 ? Math.round(ay - h) : ay,
+          w, h,
+        } };
+      },
+      { node, patch: orig }, 'Resize node');
   }
+
+  function onRotateDown(e, node, elm){
+    if(ctrl.mode() !== 'edit' || ctrl.tool() !== 'rotate') return;
+    e.preventDefault();
+    const orig = { rot: node.rot || 0 };
+    const cx = node.x + node.w / 2;
+    const cy = node.y + node.h / 2;
+    rotChip.style.display = 'block';
+    track(stage, e,
+      (dx, dy, ev) => {
+        const p = stageToCanvas(ev.clientX, ev.clientY);
+        let deg = Math.atan2(p.y - cy, p.x - cx) * 180 / Math.PI + 90;
+        if(ctrl.toolOptions().snapRotate) deg = Math.round(deg / 15) * 15;
+        deg = Math.round(deg * 10) / 10;
+        const r = stage.getBoundingClientRect();
+        rotChip.style.left = clamp(ev.clientX - r.left + 14, 8, r.width - 60) + 'px';
+        rotChip.style.top = clamp(ev.clientY - r.top - 30, 8, r.height - 30) + 'px';
+        rotChip.textContent = Math.round(deg) + '°';
+        return { node, patch: { rot: deg } };
+      },
+      { node, patch: orig }, 'Rotate node');
+    // hide chip when the gesture ends for any reason
+    const done = () => { rotChip.style.display = 'none'; stage.removeEventListener('pointerup', done); stage.removeEventListener('pointercancel', done); };
+    stage.addEventListener('pointerup', done);
+    stage.addEventListener('pointercancel', done);
+  }
+
+  function startPan(e){
+    if(ctrl.mode() !== 'edit') return;
+    if(e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
+    try{ stage.setPointerCapture(e.pointerId); }catch(err){}
+    const last = { x: e.clientX, y: e.clientY };
+    const move = (ev) => {
+      px += ev.clientX - last.x;
+      py += ev.clientY - last.y;
+      last.x = ev.clientX; last.y = ev.clientY;
+      zoomMode = 'free';
+      setView();
+    };
+    const up = () => {
+      stage.removeEventListener('pointermove', move);
+      stage.removeEventListener('pointerup', up);
+      stage.removeEventListener('pointercancel', up);
+      if(activeGesture === g) activeGesture = null;
+    };
+    const g = { cancel(){ up(); }, discard(){ up(); } };
+    stage.addEventListener('pointermove', move);
+    stage.addEventListener('pointerup', up);
+    stage.addEventListener('pointercancel', up);
+    activeGesture = g;
+  }
+
+  // ---------- stage-level pointers: deselect + pinch zoom/pan ----------
+  const pointers = new Map();
+  let pinch = null; // { d0, s0, ex0, ey0, mid0 }
 
   stage.addEventListener('pointerdown', (e) => {
     if(ctrl.mode() !== 'edit') return;
-    if(e.target === stage || e.target === cnv) ctrl.select(null);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const onEmpty = e.target === stage || e.target === cnv;
+    if(pointers.size === 1){
+      if(ctrl.tool() === 'pan') startPan(e);
+      else if(onEmpty && ctrl.tool() !== 'pan') ctrl.select(null);
+      return;
+    }
+    if(pointers.size === 2){
+      // second finger joins: pinch wins, single gestures are committed & released
+      if(activeGesture) activeGesture.cancel();
+      activeGesture = null;
+      const pts = [...pointers.values()];
+      pinch = {
+        d0: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
+        s0: s,
+        ex0: ox + px, ey0: oy + py,
+        mid0: { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 },
+      };
+    }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if(!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if(pinch && pointers.size >= 2){
+      const pts = [...pointers.values()];
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      const r = stage.getBoundingClientRect();
+      zoomTo(clamp(pinch.s0 * d / pinch.d0, 0.05, 8), mid.x - r.left, mid.y - r.top);
+      px += mid.x - pinch.mid0.x;
+      py += mid.y - pinch.mid0.y;
+      pinch.mid0 = mid;
+      setView();
+    }
+  });
+  const endPointer = (e) => {
+    pointers.delete(e.pointerId);
+    if(pinch && pointers.size < 2) pinch = null;
+  };
+  stage.addEventListener('pointerup', endPointer);
+  stage.addEventListener('pointercancel', endPointer);
+
+  stage.addEventListener('wheel', (e) => {
+    if(ctrl.mode() !== 'edit') return;
+    e.preventDefault();
+    const r = stage.getBoundingClientRect();
+    const factor = Math.exp(-e.deltaY * 0.0015);
+    zoomTo(s * factor, e.clientX - r.left, e.clientY - r.top);
+  }, { passive:false });
+
+  // ---------- tool switching ----------
+  function applyTool(t){
+    cnv.dataset.tool = TOOL_LIST.indexOf(t) >= 0 ? t : 'select';
+    if(activeGesture){ activeGesture.cancel(); activeGesture = null; } // no accidental modifications
+  }
+  const offTool = ctrl.busE.on('tool:changed', (d) => applyTool(d.tool));
+  applyTool(ctrl.tool());
+
+  // ---------- editor prefs ----------
+  const offPrefs = ctrl.busE.on('prefs:changed', () => {
+    cnv.classList.toggle('no-grid', !loadSettings().showGrid);
   });
 
-  // ----- model → view (targeted updates only) -----
+  // ---------- resize / canvas changes ----------
+  function onResize(){
+    if(zoomMode === 'fit') fit();
+    else { fitOffsets(); setView(); } // keep the fit offsets fresh for centering
+  }
+  let ro = null;
+  function scheduleResize(){ requestAnimationFrame(onResize); }
+  if(window.ResizeObserver){ ro = new ResizeObserver(scheduleResize); ro.observe(stage); }
+  else window.addEventListener('resize', scheduleResize); // older WebViews
+
   const offNp = ctrl.busE.on('np:changed', (d) => {
     if(d.kind === 'add'){
       const e2 = makeEl(d.node);
@@ -163,22 +365,35 @@ export function mountViewport(host, ctrl){
     } else if(d.kind === 'update'){
       const e2 = els.get(d.id);
       const n = ctrl.nodeById(d.id);
-      if(e2 && n) applyStyle(e2, n);
+      if(e2 && n) applyNodeStyle(e2, n);
     } else if(d.kind === 'canvas'){
       cw = project.canvas.width;
       ch = project.canvas.height;
       cnv.style.width = cw + 'px';
       cnv.style.height = ch + 'px';
       cnv.style.setProperty('--canvas-bg', project.canvas.background);
-      requestAnimationFrame(fit);
+      requestAnimationFrame(() => { if(zoomMode === 'fit') fit(); else { fitOffsets(); setView(); } });
     } else if(d.kind === 'reload'){
       renderAll();
     }
   });
   const offSel = ctrl.busE.on('sel:changed', syncSelection);
-  const offMode = ctrl.busE.on('mode:changed', (m) => { if(m.mode === 'edit') requestAnimationFrame(fit); });
+  const offMode = ctrl.busE.on('mode:changed', (m) => { if(m.mode === 'edit') requestAnimationFrame(onResize); });
 
+  // ---------- initial view + public api ----------
+  if(zoomMode === 'fit') requestAnimationFrame(fit);
+  else requestAnimationFrame(() => { fitOffsets(); setView(); });
   renderAll();
 
-  return { destroy(){ ro.disconnect(); offNp(); offSel(); offMode(); } };
+  return {
+    setZoom(z){ zoomTo(z); },
+    zoomBy(f){ zoomTo(s * f); },
+    zoom(){ return s; },
+    fit,
+    reset(){ px = 0; py = 0; fit(); },
+    destroy(){
+      if(ro) ro.disconnect(); else window.removeEventListener('resize', scheduleResize);
+      offNp(); offSel(); offMode(); offTool(); offPrefs();
+    },
+  };
 }

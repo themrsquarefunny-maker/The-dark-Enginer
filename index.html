@@ -12,6 +12,51 @@
 </head>
 <body>
 <div id="app"></div>
+<script>
+/* Boot diagnostics — classic script that always runs, even if the module
+   graph fails to load or parse. Turns silent black screens into readable
+   errors (e.g. outdated Android System WebView). */
+(function(){
+  function show(msg){
+    var d = document.getElementById('tde-boot-error');
+    if(!d){
+      d = document.createElement('div');
+      d.id = 'tde-boot-error';
+      d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;'
+        + 'background:#1a1b1f;color:#ececf0;border:1px solid #3c3d46;border-radius:10px;'
+        + 'padding:12px 14px;font:12.5px/1.5 ui-monospace,Menlo,monospace;'
+        + 'white-space:pre-wrap;overflow:auto;max-height:60vh;';
+      (document.body || document.documentElement).appendChild(d);
+    }
+    d.textContent += (d.textContent ? '\n\n' : '') + msg;
+  }
+  window.addEventListener('error', function(e){
+    if(e && e.target && e.target.tagName){
+      var t = e.target;
+      var url = t.src || t.href || '';
+      if(url) show('Failed to load: ' + url);
+      return;
+    }
+    show('Start error: ' + ((e && e.message) || 'unknown')
+      + (e && e.filename ? '\n' + e.filename + ':' + (e.lineno || '?') : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function(e){
+    var r = e && e.reason;
+    show('Async error: ' + ((r && r.message) || String(r)));
+  });
+  window.addEventListener('load', function(){
+    setTimeout(function(){
+      var app = document.getElementById('app');
+      if(!app || app.children.length === 0){
+        show('The interface did not start.\n\n'
+          + 'This usually means the Android System WebView is outdated.\n'
+          + 'Update "Android System WebView" (and Chrome) in the Play Store, then reopen.\n\n'
+          + 'WebView reports: ' + navigator.userAgent);
+      }
+    }, 4000);
+  });
+})();
+</script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

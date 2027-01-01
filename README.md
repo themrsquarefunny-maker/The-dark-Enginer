@@ -38,8 +38,9 @@ python3 -m http.server 8080
 
 - **Main menu** — logo, Create Project, Recent Projects, Project Library, Settings, About, Exit.
 - **Project library** — cards with thumbnail, name and modification info; play, edit, rename, duplicate, delete (with confirmation), search and sorting; projects persist in browser local storage.
-- **Editor Alpha 0.1** — Godot-inspired horizontal layout: top navigation bar (back, save, undo/redo, play/stop, workspace selector, project settings, exit), node panel (hierarchy, add/delete, inspector) and an editable viewport with selection, move and resize.
-- **Node system** — the first supported type is `Image`; the node-type registry (`src/core/project.js`) is the extension point for future types.
+- **Editor Alpha 0.2** — Godot-inspired horizontal layout with a deduplicated top bar (back · save · workspace selector · project/editor settings) and an editing toolbar: navigate (pan), select, move, scale (corner handles, optional keep-ratio) and rotate (rotation handle with live degrees, optional 15° snap), plus undo/redo and zoom controls (−/+/fit/reset, pinch and wheel zoom).
+- **Game Preview** — dedicated panel with session clock (play/pause/resume/restart/stop), resizable window, orientation and fit/fill/stretch scaling modes, and fullscreen where the platform supports it (honest fallback otherwise).
+- **Node system** — the first supported type is `Image` (position, size, rotation persist with the project); the node-type registry (`src/core/project.js`) is the extension point for future types.
 
 Source layout: `src/core` (headless model, storage, history, settings), `src/ui` (shared components), `src/apps` (menu, library, editor).
 
@@ -48,7 +49,8 @@ Source layout: `src/core` (headless model, storage, history, settings), `src/ui`
 `.github/workflows/build.yml` packages the app into a functional, installable debug APK on every push (GitHub Actions):
 
 1. Generates a Capacitor 6 wrapper in CI (`wrapper/` is never committed — the repo stays dependency-free).
-2. Generates launcher icons and splash from `assets/icon.svg` / `assets/splash.svg`.
+2. Bundles the app with esbuild into a single classic script (`target=chrome58`) so the APK runs on older Android System WebViews — no ES-module support required; a boot-error shim in `index.html` surfaces any startup failure on screen instead of a black screen.
+3. Generates launcher icons and splash from `assets/icon.svg` / `assets/splash.svg`.
 3. Assembles `TheDarkEnginer-alpha-0.1-debug.apk` and uploads it as a workflow artifact; pushes to `main` also publish it in a GitHub Release.
 
 To install: download the APK on an Android device, allow *Install unknown apps* for your file manager, then open the APK. Projects are stored locally inside the app (WebView DOM storage). To build locally instead: install Node 20 + JDK 17 + the Android SDK, then follow the same steps as the workflow (Capacitor add/copy + `./gradlew assembleDebug`).
