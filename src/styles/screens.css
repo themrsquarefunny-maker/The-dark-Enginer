@@ -208,12 +208,84 @@
 .insp-grid .input{width:100%}
 .insp-hint{color:var(--txt3); font-size:12.5px; text-align:center; padding:6px 0}
 
-/* ---------- player (Game Preview workspace) ---------- */
-.player{flex:1; position:relative; display:flex; min-width:0; background:#000}
-.player .vp-stage{background-image:none}
-.player-stop{position:absolute; top:12px; right:12px; z-index:5}
-.editor.play .ed-panel, .editor.play .ed-viewport{display:none}
-.editor:not(.play) .player{display:none}
+/* ---------- editing toolbar (between navbar and viewport) ---------- */
+.ed-tools{
+  display:flex; align-items:center; gap:4px; flex:none;
+  padding:6px 10px; background:var(--bg1); border-bottom:1px solid var(--line);
+  overflow-x:auto; scrollbar-width:thin;
+}
+.ed-tools::-webkit-scrollbar{height:6px}
+.ed-tools .grow{flex:1; min-width:8px}
+.tbtn{position:relative}
+.tbtn.on{background:var(--white); border-color:var(--white); color:var(--inv)}
+.tb-options{display:flex; align-items:center; gap:12px; padding:0 10px; white-space:nowrap}
+.tb-opt{display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--txt2); cursor:pointer}
+.tb-pct{min-width:54px; justify-content:center; font-family:var(--mono); font-size:12.5px}
+
+/* smaller switch for toolbar options */
+.switch.sm{width:34px; height:20px}
+.switch.sm .knob::after{width:14px; height:14px}
+.switch.sm input:checked + .knob::after{transform:translateX(12px)}
+
+/* ---------- tools: selection outline, scale handles, rotation handle ---------- */
+.vp-node.sel{outline:1.5px solid rgba(245,245,247,.95); outline-offset:1px; z-index:2}
+.vp-handle{
+  position:absolute; width:calc(12px / var(--vs,1)); height:calc(12px / var(--vs,1));
+  background:var(--white); border:calc(2px / var(--vs,1)) solid var(--bg0);
+  border-radius:calc(3px / var(--vs,1)); display:none; touch-action:none; z-index:3;
+}
+.vp-handle[data-corner="tl"]{left:calc(-7px / var(--vs,1)); top:calc(-7px / var(--vs,1)); cursor:nwse-resize}
+.vp-handle[data-corner="tr"]{right:calc(-7px / var(--vs,1)); top:calc(-7px / var(--vs,1)); cursor:nesw-resize}
+.vp-handle[data-corner="bl"]{left:calc(-7px / var(--vs,1)); bottom:calc(-7px / var(--vs,1)); cursor:nesw-resize}
+.vp-handle[data-corner="br"]{right:calc(-7px / var(--vs,1)); bottom:calc(-7px / var(--vs,1)); cursor:nwse-resize}
+.cnv[data-tool="scale"] .vp-node.sel .vp-handle{display:block}
+.vp-rot{
+  position:absolute; left:50%; top:calc(-30px / var(--vs,1));
+  width:calc(14px / var(--vs,1)); height:calc(14px / var(--vs,1));
+  margin-left:calc(-7px / var(--vs,1));
+  background:var(--white); border:calc(2px / var(--vs,1)) solid var(--bg0);
+  border-radius:50%; cursor:grab; display:none; touch-action:none; z-index:3;
+}
+.vp-rot::before{
+  content:""; position:absolute; left:50%; top:calc(12px / var(--vs,1));
+  width:calc(1.5px / var(--vs,1)); height:calc(14px / var(--vs,1));
+  background:var(--white); transform:translateX(-50%);
+}
+.cnv[data-tool="rotate"] .vp-node.sel .vp-rot{display:block}
+.vp-rotchip{
+  position:absolute; z-index:4; padding:3px 9px; pointer-events:none;
+  background:rgba(12,12,14,.92); border:1px solid var(--line3); border-radius:6px;
+  color:var(--txt); font-size:12px; font-family:var(--mono);
+}
+.cnv.no-grid{background-image:none}
+
+/* ---------- advanced game preview (dedicated panel) ---------- */
+.pv-root{
+  position:fixed; top:0; right:0; bottom:0; left:0; z-index:60;
+  display:none; align-items:center; justify-content:center;
+  background:rgba(3,3,4,.72);
+}
+.editor.play .pv-root{display:flex}
+.pv-win{
+  position:relative; display:flex; flex-direction:column;
+  width:70%; height:70%; min-width:300px; min-height:220px;
+  background:var(--bg1); border:1px solid var(--line2); border-radius:12px;
+  box-shadow:var(--shadow-pop); overflow:hidden;
+}
+.pv-win.fs{position:fixed; top:0; right:0; bottom:0; left:0; width:100%; height:100%; border-radius:0; border:0}
+.pv-toolbar{
+  display:flex; align-items:center; gap:6px; flex:none; flex-wrap:wrap;
+  padding:8px 10px; background:var(--bg1); border-bottom:1px solid var(--line);
+}
+.pv-clock{min-width:62px; text-align:center; color:var(--txt2); font-size:12.5px; font-family:var(--mono)}
+.pv-stage{flex:1; position:relative; overflow:hidden; background:#000; min-width:0; min-height:0}
+.pv-rotator{position:absolute; left:0; top:0; transform-origin:0 0}
+.pv-resize{
+  position:absolute; right:3px; bottom:3px; width:18px; height:18px; z-index:5;
+  cursor:nwse-resize; touch-action:none;
+  background:linear-gradient(135deg, transparent 0 55%, var(--line3) 55% 62%, transparent 62% 72%, var(--line3) 72% 79%, transparent 79%);
+}
+.editor.play .ed-panel, .editor.play .ed-viewport{visibility:hidden}
 
 /* ---------- responsive editor (smaller screens) ---------- */
 @media(max-width:880px){
@@ -228,6 +300,8 @@
   .ed-nav{padding:0 6px; gap:4px}
   .ed-nav .name-btn{display:none}
   .hide-sm{display:none}
+  .tb-opt span:not(.switch){font-size:12px}
+  .pv-toolbar{gap:4px; padding:6px 8px}
 }
 
 /* 16:9 thumbnails where aspect-ratio is supported (Chrome 88+);

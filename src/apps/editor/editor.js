@@ -13,9 +13,10 @@ import { openModal, confirmDialog, promptDialog } from '../../ui/modal.js';
 import { el, clamp } from '../../ui/dom.js';
 
 import { buildNavbar } from './navbar.js';
+import { buildToolbar } from './toolbar.js';
 import { mountPanel } from './nodepanel.js';
 import { mountViewport } from './viewport.js';
-import { mountPlayer } from './player.js';
+import { mountPreview } from './preview.js';
 import { renderThumbnail } from './thumbnail.js';
 import { processImageFile } from './imageimport.js';
 
@@ -30,15 +31,22 @@ export function mount(root, { id, play = false } = {}){
 
   const busE = new EventBus();
   const history = new History();
-  const state = { selectedId:null, dirty:false, mode: play ? 'play' : 'edit', exiting:false };
+  const state = {
+    selectedId:null, dirty:false, exiting:false,
+    mode: play ? 'preview' : 'edit',
+    tool: 'select',
+    toolOpts: { keepRatio:false, snapRotate:false },
+  };
 
   // ---------- DOM scaffold ----------
   const navHost = el('header', { class:'ed-nav' });
+  const toolbarHost = el('div', { class:'ed-tools', role:'toolbar', 'aria-label':'Editing tools' });
   const panelHost = el('aside', { class:'ed-panel', 'aria-label':'Node panel' });
   const vpHost = el('section', { class:'ed-viewport', 'aria-label':'Viewport' });
-  const playerHost = el('section', { class:'player', 'aria-label':'Game preview' });
-  const body = el('div', { class:'ed-body' }, panelHost, vpHost, playerHost);
-  const rootEl = el('div', { class:'editor' + (state.mode === 'play' ? ' play' : '') }, navHost, body);
+  const pvHost = el('div', { class:'pv-root', 'aria-label':'Game preview' });
+  vpHost.append(toolbarHost);
+  const body = el('div', { class:'ed-body' }, panelHost, vpHost);
+  const rootEl = el('div', { class:'editor' + (state.mode === 'preview' ? ' play' : '') }, navHost, body, pvHost);
   root.append(rootEl);
 
   // ---------- primitives ----------
@@ -86,6 +94,19 @@ export function mount(root, { id, play = false } = {}){
     nodeById: (nid) => project.nodes.find(n => n.id === nid) || null,
     select,
     markDirty,
+    vp: null, // viewport api, assigned after mount
+
+    // editing tools
+    tool: () => state.tool,
+    setTool(t){
+      if(t === state.tool) return;
+      state.tool = t;
+      busE.emit('tool:changed', { tool: t });
+    },
+    toolOptions: () => state.toolOpts,
+    setToolOptions(patch){
+      Object.assign(state.toolOpts, patch);
+    },
 
     undo(){ const e = history.undo(); emitHist(); if(e) markDirty(); },
     redo(){ const e = history.redo(); emitHist(); if(e) markDirty(); },
@@ -139,15 +160,18 @@ export function mount(root, { id, play = false } = {}){
     },
     // live drag updates (no history); history is committed once on release
     liveUpdate(node, patch){ patchNodeRaw(node, patch); },
-    endTransform(node, before){
-      const after = { x:node.x, y:node.y, w:node.w, h:node.h };
+    endTransform(node, before, label){
+      const after = { x:node.x, y:node.y, w:node.w, h:node.h, rot:node.rot || 0 };
       const keys = Object.keys(before);
       if(!keys.some(k => after[k] !== before[k])) return;
-      const label = ('w' in before || 'h' in before) ? 'Resize node' : 'Move node';
+      if(!label){
+        label = ('w' in before || 'h' in before) ? 'Resize node'
+          : ('rot' in before) ? 'Rotate node' : 'Move node';
+      }
       commit({
         label,
         undo: () => patchNodeRaw(node, { ...before }),
-        redo: () => patchNodeRaw(node, { x:after.x, y:after.y, w:after.w, h:after.h }),
+        redo: () => patchNodeRaw(node, after),
       });
     },
     commitProps(node, patch){
@@ -214,13 +238,13 @@ export function mount(root, { id, play = false } = {}){
     // save / exit / workspaces
     save: (quiet) => save(quiet),
     enterPlay(){
-      if(state.mode === 'play') return;
-      state.mode = 'play';
+      if(state.mode === 'preview') return;
+      state.mode = 'preview';
       rootEl.classList.add('play');
-      busE.emit('mode:changed', { mode:'play' });
+      busE.emit('mode:changed', { mode:'preview' });
     },
     exitPlay(){
-      if(state.mode !== 'play') return;
+      if(state.mode !== 'preview') return;
       state.mode = 'edit';
       rootEl.classList.remove('play');
       busE.emit('mode:changed', { mode:'edit' });
@@ -265,7 +289,7 @@ export function mount(root, { id, play = false } = {}){
 
   // ---------- keyboard ----------
   function onKey(e){
-    if(state.mode === 'play'){
+    if(state.mode === 'preview'){
       if(e.key === 'Escape') ctrl.exitPlay();
       return;
     }
@@ -292,9 +316,11 @@ export function mount(root, { id, play = false } = {}){
 
   // ---------- subcomponents ----------
   buildNavbar(navHost, ctrl);
+  buildToolbar(toolbarHost, ctrl);
   mountPanel(panelHost, ctrl);
   const vpApi = mountViewport(vpHost, ctrl);
-  const plApi = mountPlayer(playerHost, ctrl);
+  ctrl.vp = vpApi;
+  const pvApi = mountPreview(pvHost, ctrl);
   emitHist();
 
   return {
@@ -302,7 +328,7 @@ export function mount(root, { id, play = false } = {}){
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('beforeunload', onBeforeUnload);
       try{ vpApi.destroy(); }catch(err){}
-      try{ plApi.destroy(); }catch(err){}
+      try{ pvApi.destroy(); }catch(err){}
     }
   };
 }

@@ -38,8 +38,9 @@ python3 -m http.server 8080
 
 - **Main menu** — logo, Create Project, Recent Projects, Project Library, Settings, About, Exit.
 - **Project library** — cards with thumbnail, name and modification info; play, edit, rename, duplicate, delete (with confirmation), search and sorting; projects persist in browser local storage.
-- **Editor Alpha 0.1** — Godot-inspired horizontal layout: top navigation bar (back, save, undo/redo, play/stop, workspace selector, project settings, exit), node panel (hierarchy, add/delete, inspector) and an editable viewport with selection, move and resize.
-- **Node system** — the first supported type is `Image`; the node-type registry (`src/core/project.js`) is the extension point for future types.
+- **Editor Alpha 0.2** — Godot-inspired horizontal layout with a deduplicated top bar (back · save · workspace selector · project/editor settings) and an editing toolbar: navigate (pan), select, move, scale (corner handles, optional keep-ratio) and rotate (rotation handle with live degrees, optional 15° snap), plus undo/redo and zoom controls (−/+/fit/reset, pinch and wheel zoom).
+- **Game Preview** — dedicated panel with session clock (play/pause/resume/restart/stop), resizable window, orientation and fit/fill/stretch scaling modes, and fullscreen where the platform supports it (honest fallback otherwise).
+- **Node system** — the first supported type is `Image` (position, size, rotation persist with the project); the node-type registry (`src/core/project.js`) is the extension point for future types.
 
 Source layout: `src/core` (headless model, storage, history, settings), `src/ui` (shared components), `src/apps` (menu, library, editor).
 

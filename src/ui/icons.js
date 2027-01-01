@@ -21,11 +21,21 @@ const STROKE = {
   check:  '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   alert:  '<path d="M12 3.8 2.8 19.6a.7.7 0 0 0 .6 1h17.2a.7.7 0 0 0 .6-1z"/><path d="M12 9.5v4.5M12 17.3h.01"/>',
   power:  '<path d="M12 3.5V11"/><path d="M6.7 6.8a7.5 7.5 0 1 0 10.6 0"/>',
+  hand:   '<path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+  cursor: '<path d="M5.5 4.5 12 19.5l2.2-6.3 6.3-2.2z"/>',
+  move:   '<path d="M12 3v18M3 12h18"/><path d="m9 5.5 3-3 3 3M9 18.5l3 3 3-3M5.5 9 2.5 12l3 3M18.5 9l3 3-3 3"/>',
+  expand: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>',
+  rotcw:  '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  minus:  '<path d="M5 12h14"/>',
+  maximize:'<path d="M8 4H4v4M16 4h4v4M8 20H4v-4M16 20h4v-4"/>',
+  refresh:'<path d="M3 12a9 9 0 1 1 2.64 6.36L3 16"/><path d="M3 21v-5h5"/>',
+  sliders:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M2 14h4M10 8h4M18 16h4"/>',
 };
 
 const FILLED = {
   play: '<path d="M8.2 5.4v13.2a.6.6 0 0 0 .9.5l10.4-6.6a.6.6 0 0 0 0-1L9.1 4.9a.6.6 0 0 0-.9.5z"/>',
   stop: '<rect x="6.8" y="6.8" width="10.4" height="10.4" rx="1.6"/>',
+  pause: '<rect x="7" y="5.5" width="3.4" height="13" rx="1"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1"/>',
   more: '<circle cx="12" cy="5.6" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="18.4" r="1.5"/>',
 };
 
