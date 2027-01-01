@@ -1,4 +1,4 @@
-#The Dark Enginer
+# The Dark Enginer
 
 The Dark Enginer is an experimental game engine project focused on creating a powerful, flexible, lightweight and optimized development environment.
 
