@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The Dark Enginer app icon source — regenerate PNGs with @capacitor/assets -->
+  <rect width="64" height="64" fill="#101013"/>
+  <path fill-rule="evenodd" fill="#f2f2f4" d="M20 15h9a17 17 0 0 1 0 34h-9zm6 6v22h3a11 11 0 0 0 0-22z"/>
+</svg>

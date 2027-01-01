@@ -42,3 +42,14 @@ python3 -m http.server 8080
 - **Node system** — the first supported type is `Image`; the node-type registry (`src/core/project.js`) is the extension point for future types.
 
 Source layout: `src/core` (headless model, storage, history, settings), `src/ui` (shared components), `src/apps` (menu, library, editor).
+
+## 📱 Android APK
+
+`.github/workflows/build.yml` packages the app into a functional, installable debug APK on every push (GitHub Actions):
+
+1. Generates a Capacitor 6 wrapper in CI (`wrapper/` is never committed — the repo stays dependency-free).
+2. Generates launcher icons and splash from `assets/icon.svg` / `assets/splash.svg`.
+3. Assembles `TheDarkEnginer-alpha-0.1-debug.apk` and uploads it as a workflow artifact; pushes to `main` also publish it in a GitHub Release.
+
+To install: download the APK on an Android device, allow *Install unknown apps* for your file manager, then open the APK. Projects are stored locally inside the app (WebView DOM storage). To build locally instead: install Node 20 + JDK 17 + the Android SDK, then follow the same steps as the workflow (Capacitor add/copy + `./gradlew assembleDebug`).
+

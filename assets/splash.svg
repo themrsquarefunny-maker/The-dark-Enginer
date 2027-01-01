@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2732" height="2732" viewBox="0 0 2732 2732">
+  <!-- The Dark Enginer splash source — regenerate PNGs with @capacitor/assets -->
+  <rect width="2732" height="2732" fill="#060607"/>
+  <g transform="translate(1110,1110) scale(8)">
+    <rect width="64" height="64" rx="14" fill="#101013"/>
+    <rect x="0.5" y="0.5" width="63" height="63" rx="13.5" fill="none" stroke="rgba(255,255,255,.14)"/>
+    <path fill-rule="evenodd" fill="#f2f2f4" d="M20 15h9a17 17 0 0 1 0 34h-9zm6 6v22h3a11 11 0 0 0 0-22z"/>
+  </g>
+</svg>
