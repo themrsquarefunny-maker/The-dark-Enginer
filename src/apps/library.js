@@ -103,7 +103,8 @@ export function mount(root){
 
     clear(grid);
     if(!all.length){
-      body.replaceChildren(emptyState('layout', 'No projects yet',
+      clear(body);
+      body.append(emptyState('layout', 'No projects yet',
         storageAvailable
           ? 'Create your first project to start building in the editor.'
           : 'Local storage is unavailable in this context — projects last for this session only.',
@@ -114,7 +115,8 @@ export function mount(root){
       return;
     }
     if(!list.length){
-      body.replaceChildren(emptyState('search', `No projects match “${state.q}”`,
+      clear(body);
+      body.append(emptyState('search', `No projects match “${state.q}”`,
         'Try a different name, or clear the search.',
         el('button', { class:'btn', type:'button', onclick: () => { state.q = ''; searchInput.value = ''; render(); } },
           el('span', { text:'Clear search' }))

@@ -2,7 +2,7 @@
 // Very large images are downscaled to a 1024px long edge before storage
 // so local saves stay small and load fast on low-end devices.
 const LONG_EDGE = 1024;
-const BUDGET = 2_800_000; // max dataURL characters
+const BUDGET = 2800000; // max dataURL characters
 
 export function processImageFile(file){
   return new Promise((resolve, reject) => {
@@ -29,7 +29,7 @@ export function processImageFile(file){
           const mime = (file.type && file.type.includes('png')) ? 'image/png' : 'image/jpeg';
           try{
             src = c.toDataURL(mime, mime === 'image/png' ? undefined : 0.85);
-          }catch{ reject(new Error('encode-failed')); return; }
+          }catch(err){ reject(new Error('encode-failed')); return; }
           w = tw; h = th;
         }
         if(src.length > BUDGET){

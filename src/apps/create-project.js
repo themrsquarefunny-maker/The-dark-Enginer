@@ -32,7 +32,7 @@ export function createProjectFlow(){
     const name = nameInput.value.trim() || 'Untitled Project';
     const project = createProject({ name, presetId: preset.id });
     try{ saveProject(project); }
-    catch{
+    catch(err){
       toast('Storage is full — the project could not be created. Remove old projects or images first.', { kind:'warn' });
       return;
     }

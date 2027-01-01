@@ -33,7 +33,7 @@ export function renderThumbnail(project, width = 320){
       if(cancelled) return;
       cancelled = true;
       try{ resolve(c.toDataURL('image/jpeg', 0.72)); }
-      catch{ resolve(null); }
+      catch(err){ resolve(null); }
     }
   });
 }

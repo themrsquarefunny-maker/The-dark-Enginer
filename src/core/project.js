@@ -39,10 +39,10 @@ export function createNode(type, opts = {}){
     id: uid('node'),
     type,
     name: String(opts.name || t.label).slice(0,60),
-    x: clampInt(opts.x ?? 0, 0, 8192, 0),
-    y: clampInt(opts.y ?? 0, 0, 8192, 0),
-    w: clampInt(opts.w ?? d.w, 8, 4096, d.w),
-    h: clampInt(opts.h ?? d.h, 8, 4096, d.h),
+    x: clampInt(opts.x == null ? 0 : opts.x, 0, 8192, 0),
+    y: clampInt(opts.y == null ? 0 : opts.y, 0, 8192, 0),
+    w: clampInt(opts.w == null ? d.w : opts.w, 8, 4096, d.w),
+    h: clampInt(opts.h == null ? d.h : opts.h, 8, 4096, d.h),
     src: typeof opts.src === 'string' ? opts.src : '',
   };
 }

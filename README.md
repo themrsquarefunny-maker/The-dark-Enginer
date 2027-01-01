@@ -48,7 +48,8 @@ Source layout: `src/core` (headless model, storage, history, settings), `src/ui`
 `.github/workflows/build.yml` packages the app into a functional, installable debug APK on every push (GitHub Actions):
 
 1. Generates a Capacitor 6 wrapper in CI (`wrapper/` is never committed — the repo stays dependency-free).
-2. Generates launcher icons and splash from `assets/icon.svg` / `assets/splash.svg`.
+2. Bundles the app with esbuild into a single classic script (`target=chrome58`) so the APK runs on older Android System WebViews — no ES-module support required; a boot-error shim in `index.html` surfaces any startup failure on screen instead of a black screen.
+3. Generates launcher icons and splash from `assets/icon.svg` / `assets/splash.svg`.
 3. Assembles `TheDarkEnginer-alpha-0.1-debug.apk` and uploads it as a workflow artifact; pushes to `main` also publish it in a GitHub Release.
 
 To install: download the APK on an Android device, allow *Install unknown apps* for your file manager, then open the APK. Projects are stored locally inside the app (WebView DOM storage). To build locally instead: install Node 20 + JDK 17 + the Android SDK, then follow the same steps as the workflow (Capacitor add/copy + `./gradlew assembleDebug`).

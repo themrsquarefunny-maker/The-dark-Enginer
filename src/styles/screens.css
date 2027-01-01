@@ -13,7 +13,7 @@
   background:radial-gradient(640px 320px at 50% -60px, rgba(255,255,255,.055), transparent 70%), var(--bg0);
 }
 .menu-inner{
-  width:min(400px,94vw); height:100%;
+  width:94vw; max-width:400px; height:100%;
   display:flex; flex-direction:column; align-items:center;
   padding:28px 0 36px; overflow:auto;
 }
@@ -68,9 +68,9 @@
   transition:border-color var(--tr), background-color var(--tr), box-shadow var(--tr);
 }
 .card:hover{border-color:var(--line3); background:var(--bg2); box-shadow:var(--shadow-soft)}
-.card-thumb{aspect-ratio:16/9; width:100%; object-fit:cover; display:block; background:#0e0e10; border-bottom:1px solid var(--line)}
+.card-thumb{height:133px; width:100%; object-fit:cover; display:block; background:#0e0e10; border-bottom:1px solid var(--line)}
 .card-thumb-ph{
-  aspect-ratio:16/9; display:flex; align-items:center; justify-content:center;
+  height:133px; display:flex; align-items:center; justify-content:center;
   background:linear-gradient(180deg, var(--bg3), var(--bg1));
   border-bottom:1px solid var(--line);
   color:var(--txt3); font-size:36px; font-weight:660;
@@ -98,7 +98,7 @@
 }
 .page-title{font-size:17px; font-weight:660; margin:0}
 .page-body{flex:1; overflow:auto; padding:22px 18px 44px}
-.page-narrow{width:min(620px,100%); margin:0 auto; display:flex; flex-direction:column; gap:12px}
+.page-narrow{width:100%; max-width:620px; margin:0 auto; display:flex; flex-direction:column; gap:12px}
 .row{
   display:flex; align-items:center; gap:14px; padding:14px 16px;
   background:var(--bg1); border:1px solid var(--line); border-radius:var(--r-md);
@@ -110,9 +110,9 @@
 .about{align-items:center; justify-content:center;
   background:radial-gradient(640px 320px at 50% -60px, rgba(255,255,255,.055), transparent 70%), var(--bg0);
 }
-.about-inner{width:min(520px,94vw); height:100%; overflow:auto; text-align:center; padding:32px 0 50px; display:flex; flex-direction:column; align-items:center}
+.about-inner{width:94vw; max-width:520px; height:100%; overflow:auto; text-align:center; padding:32px 0 50px; display:flex; flex-direction:column; align-items:center}
 .about-inner p{color:var(--txt2); max-width:420px; margin:14px 0 0}
-.about-list{margin:20px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:8px; text-align:left; width:min(420px,100%)}
+.about-list{margin:20px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:8px; text-align:left; width:100%; max-width:420px}
 .about-list li{display:flex; gap:10px; align-items:flex-start; color:var(--txt2); font-size:13.5px}
 .about-list .ic{margin-top:2px; color:var(--txt3); flex:none}
 .about-foot{margin-top:26px}
@@ -172,7 +172,7 @@
 }
 .vp-node.sel .vp-handle{display:block}
 .cnv-empty{
-  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  position:absolute; top:0; right:0; bottom:0; left:0; display:flex; align-items:center; justify-content:center;
   color:var(--txt3); font-size:13px; pointer-events:none; text-align:center; padding:20px;
 }
 .vp-chip{
@@ -228,4 +228,11 @@
   .ed-nav{padding:0 6px; gap:4px}
   .ed-nav .name-btn{display:none}
   .hide-sm{display:none}
+}
+
+/* 16:9 thumbnails where aspect-ratio is supported (Chrome 88+);
+   older WebViews keep the fixed-height fallback above. */
+@supports (aspect-ratio:16/9){
+  .card-thumb{height:auto; aspect-ratio:16/9}
+  .card-thumb-ph{height:auto; aspect-ratio:16/9}
 }

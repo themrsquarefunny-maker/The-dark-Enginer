@@ -29,8 +29,10 @@ export function mountPlayer(host, ctrl){
     if(!stage.offsetWidth || !stage.offsetHeight) return; // hidden workspace
     fitCanvas(stage, cnv, cw, ch);
   }
-  const ro = new ResizeObserver(() => requestAnimationFrame(fit));
-  ro.observe(stage);
+  function scheduleFit(){ requestAnimationFrame(fit); }
+  let ro = null;
+  if(window.ResizeObserver){ ro = new ResizeObserver(scheduleFit); ro.observe(stage); }
+  else window.addEventListener('resize', scheduleFit); // older WebViews
 
   const offNp = ctrl.busE.on('np:changed', (d) => {
     if(d.kind === 'canvas'){
@@ -47,5 +49,10 @@ export function mountPlayer(host, ctrl){
 
   renderAll();
 
-  return { destroy(){ ro.disconnect(); offNp(); offMode(); } };
+  return {
+    destroy(){
+      if(ro) ro.disconnect(); else window.removeEventListener('resize', scheduleFit);
+      offNp(); offMode();
+    }
+  };
 }

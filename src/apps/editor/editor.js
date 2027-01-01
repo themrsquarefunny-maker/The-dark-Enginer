@@ -6,7 +6,7 @@ import { EventBus } from '../../core/events.js';
 import { History } from '../../core/history.js';
 import { loadProject, saveProject, touchOpened } from '../../core/storage.js';
 import { loadSettings } from '../../core/settings.js';
-import { createNode, clamp as clampModel } from '../../core/project.js';
+import { createNode } from '../../core/project.js';
 import { navigate } from '../router.js';
 import { toast } from '../../ui/toast.js';
 import { openModal, confirmDialog, promptDialog } from '../../ui/modal.js';
@@ -178,8 +178,8 @@ export function mount(root, { id, play = false } = {}){
         && (patch.height == null || patch.height === c.height)
         && (patch.background == null || patch.background === c.background);
       if(same) return;
-      if(patch.width != null) c.width = clampModel(patch.width, 64, 4096, c.width);
-      if(patch.height != null) c.height = clampModel(patch.height, 64, 4096, c.height);
+      if(patch.width != null) c.width = clamp(Math.round(Number(patch.width)) || c.width, 64, 4096);
+      if(patch.height != null) c.height = clamp(Math.round(Number(patch.height)) || c.height, 64, 4096);
       if(patch.background != null) c.background = patch.background;
       busE.emit('np:changed', { kind:'canvas' });
       markDirty();
@@ -236,7 +236,7 @@ export function mount(root, { id, play = false } = {}){
       busE.emit('dirty:changed', { dirty:false });
       if(!quiet) toast('Project saved.', { kind:'success' });
       return true;
-    }catch{
+    }catch(err){
       if(!quiet) toast('Storage is full — remove old projects or large images, then save again.', { kind:'warn' });
       return false;
     }
@@ -301,8 +301,8 @@ export function mount(root, { id, play = false } = {}){
     destroy(){
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('beforeunload', onBeforeUnload);
-      try{ vpApi.destroy(); }catch{}
-      try{ plApi.destroy(); }catch{}
+      try{ vpApi.destroy(); }catch(err){}
+      try{ plApi.destroy(); }catch(err){}
     }
   };
 }

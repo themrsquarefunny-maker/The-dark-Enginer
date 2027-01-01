@@ -13,7 +13,7 @@ export function el(tag, attrs = {}, ...kids){
     else if(k === 'style' && typeof v === 'object') Object.assign(n.style, v);
     else n.setAttribute(k, v === true ? '' : v);
   }
-  for(const kid of kids.flat(9)){
+  for(const kid of flatten(kids, [])){
     if(kid == null || kid === false) continue;
     n.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
   }
@@ -22,6 +22,29 @@ export function el(tag, attrs = {}, ...kids){
 
 export function clear(node){
   while(node.firstChild) node.removeChild(node.firstChild);
+}
+
+// ES2019-safe replacement for Element.replaceChildren() / Array.flat().
+export function setChildren(node, kids){
+  clear(node);
+  appendAll(node, kids);
+}
+
+function flatten(list, out){
+  for(let i = 0; i < list.length; i++){
+    const k = list[i];
+    if(Array.isArray(k)) flatten(k, out);
+    else out.push(k);
+  }
+  return out;
+}
+
+export function appendAll(node, kids){
+  const flat = flatten(kids || [], []);
+  for(const kid of flat){
+    if(kid == null || kid === false) continue;
+    node.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
 }
 
 export function clamp(n, min, max){ return Math.min(max, Math.max(min, n)); }

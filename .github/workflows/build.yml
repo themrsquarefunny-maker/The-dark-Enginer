@@ -80,9 +80,29 @@ jobs:
             "appId": "com.thedarkenginer.alpha",
             "appName": "The Dark Enginer",
             "webDir": "www",
-            "backgroundColor": "#060607"
+            "backgroundColor": "#060607",
+            "server": { "androidScheme": "https" }
           }
           JSON
+
+      - name: Bundle web app into a classic script (older-WebView compatibility)
+        run: |
+          cd wrapper
+          npm install --no-audit --no-fund --save-dev esbuild
+          # esbuild fails the build if any syntax exceeds the target —
+          # a machine check that the APK runs on old Android WebViews.
+          npx esbuild www/src/main.js --bundle --minify \
+            --target=chrome58 --outfile=www/dist/app.js
+          node -e "
+            const fs = require('fs');
+            let h = fs.readFileSync('www/index.html', 'utf8');
+            const mod = '<script type=\"module\" src=\"./src/main.js\"></script>';
+            if(!h.includes(mod)){ console.error('module script tag not found'); process.exit(1); }
+            h = h.replace(mod, '<script src=\"./dist/app.js\" defer></script>');
+            if(h.includes('type=\"module\"')){ console.error('module tag still present'); process.exit(1); }
+            fs.writeFileSync('www/index.html', h);
+            console.log('index.html patched to classic bundle');
+          "
 
       - name: Scaffold Android project
         run: |

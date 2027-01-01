@@ -57,8 +57,10 @@ export function mountViewport(host, ctrl){
     scale = fitCanvas(stage, cnv, cw, ch);
     chip.textContent = Math.round(scale * 100) + '% · fit';
   }
-  const ro = new ResizeObserver(() => requestAnimationFrame(fit));
-  ro.observe(stage);
+  function scheduleFit(){ requestAnimationFrame(fit); }
+  let ro = null;
+  if(window.ResizeObserver){ ro = new ResizeObserver(scheduleFit); ro.observe(stage); }
+  else window.addEventListener('resize', scheduleFit); // older WebViews
   requestAnimationFrame(fit);
 
   function updateEmpty(){ emptyEl.style.display = project.nodes.length ? 'none' : 'flex'; }
@@ -86,7 +88,7 @@ export function mountViewport(host, ctrl){
   // Base values are captured at gesture start (never the mutating node fields),
   // and the final frame is flushed synchronously on release before committing.
   function track(elm, e, compute, before){
-    try{ elm.setPointerCapture(e.pointerId); }catch{}
+    try{ elm.setPointerCapture(e.pointerId); }catch(err){}
     const sx = e.clientX, sy = e.clientY;
     let moved = false, raf = 0, pending = null;
     const flush = () => {
@@ -180,5 +182,10 @@ export function mountViewport(host, ctrl){
 
   renderAll();
 
-  return { destroy(){ ro.disconnect(); offNp(); offSel(); offMode(); } };
+  return {
+    destroy(){
+      if(ro) ro.disconnect(); else window.removeEventListener('resize', scheduleFit);
+      offNp(); offSel(); offMode();
+    }
+  };
 }
