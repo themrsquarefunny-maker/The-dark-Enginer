@@ -25,3 +25,20 @@ The initial priority is establishing the engine's architecture, development stan
 The long-term vision is to build an independent game engine with its own development ecosystem, combining visual programming, a custom scripting language and an optimized runtime.
 
 Built from the ground up, one system at a time.
+
+## 🖥️ Interface — Alpha 0.1 (web)
+
+The first functional interface is implemented as a lightweight web app in
+vanilla ES modules — no build step, no runtime dependencies, no network calls.
+
+```bash
+python3 -m http.server 8080
+# open http://localhost:8080
+```
+
+- **Main menu** — logo, Create Project, Recent Projects, Project Library, Settings, About, Exit.
+- **Project library** — cards with thumbnail, name and modification info; play, edit, rename, duplicate, delete (with confirmation), search and sorting; projects persist in browser local storage.
+- **Editor Alpha 0.1** — Godot-inspired horizontal layout: top navigation bar (back, save, undo/redo, play/stop, workspace selector, project settings, exit), node panel (hierarchy, add/delete, inspector) and an editable viewport with selection, move and resize.
+- **Node system** — the first supported type is `Image`; the node-type registry (`src/core/project.js`) is the extension point for future types.
+
+Source layout: `src/core` (headless model, storage, history, settings), `src/ui` (shared components), `src/apps` (menu, library, editor).

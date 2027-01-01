@@ -1,0 +1,231 @@
+/* ============================================================
+   The Dark Enginer — Alpha 0.1 · screens
+   Menu · Library · Settings/About · Editor (navbar + node panel
+   + viewport + player). Screen swaps fade with opacity only.
+   ============================================================ */
+
+.screen{height:100%; display:flex; flex-direction:column; animation:scrIn .18s ease both}
+@keyframes scrIn{from{opacity:0}to{opacity:1}}
+
+/* ================= MAIN MENU ================= */
+.menu{
+  align-items:center; justify-content:center;
+  background:radial-gradient(640px 320px at 50% -60px, rgba(255,255,255,.055), transparent 70%), var(--bg0);
+}
+.menu-inner{
+  width:min(400px,94vw); height:100%;
+  display:flex; flex-direction:column; align-items:center;
+  padding:28px 0 36px; overflow:auto;
+}
+.menu-logo{margin-bottom:18px; color:var(--txt)}
+.menu-title{margin:0; font-size:29px; font-weight:680; letter-spacing:.02em; text-align:center}
+.menu-ver{
+  margin-top:10px; padding:4px 12px;
+  font-size:11px; font-weight:640; letter-spacing:.22em; text-transform:uppercase;
+  color:var(--txt3); border:1px solid var(--line2); border-radius:99px;
+}
+.menu-list{width:100%; margin-top:30px; display:flex; flex-direction:column; gap:9px}
+.menu-list > .btn{width:100%; justify-content:flex-start; height:44px; padding:0 16px}
+.menu-list .btn .spacer{flex:1}
+.menu-list .btn .chev{transition:transform var(--tr); color:var(--txt3)}
+.menu-list .btn.open .chev{transform:rotate(180deg)}
+.menu-sub{
+  width:100%; margin-top:2px; overflow:hidden;
+  border:1px solid var(--line); border-radius:var(--r-md); background:var(--bg1);
+}
+.menu-sub[hidden]{display:none}
+.menu-recent{
+  display:flex; align-items:center; gap:10px; width:100%; height:44px; padding:0 14px;
+  border:0; border-bottom:1px solid var(--line);
+  background:transparent; color:var(--txt2);
+  font:inherit; font-size:13.5px; text-align:left; cursor:pointer;
+  transition:background-color var(--tr), color var(--tr);
+}
+.menu-recent:last-child{border-bottom:0}
+.menu-recent:hover{background:var(--bg2); color:var(--txt)}
+.menu-recent .n-ic{display:flex; color:var(--txt3); flex:none}
+.menu-recent .r-name{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.menu-recent .rt{margin-left:auto; color:var(--txt3); font-size:12px; flex:none}
+.menu-recent-empty{padding:12px 14px; border-bottom:0}
+.menu-foot{margin-top:28px; text-align:center; padding:0 16px}
+
+/* ================= LIBRARY ================= */
+.lib{background:var(--bg0)}
+.lib-head{
+  display:flex; align-items:center; gap:12px; padding:12px 18px;
+  border-bottom:1px solid var(--line); background:var(--bg1); flex-wrap:wrap;
+}
+.lib-head .spacer{flex:1}
+.lib-title{font-size:17px; font-weight:660; margin:0}
+.lib-search{position:relative; flex:1 1 180px; min-width:170px; max-width:340px}
+.lib-search > .ic{position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--txt3); pointer-events:none}
+.lib-search .input{width:100%; padding-left:34px}
+.lib-body{flex:1; overflow:auto; padding:20px 18px 44px}
+.lib-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(236px,1fr)); gap:14px; max-width:1200px}
+.card{
+  display:flex; flex-direction:column; overflow:hidden; cursor:pointer;
+  background:var(--bg1); border:1px solid var(--line); border-radius:var(--r-md);
+  transition:border-color var(--tr), background-color var(--tr), box-shadow var(--tr);
+}
+.card:hover{border-color:var(--line3); background:var(--bg2); box-shadow:var(--shadow-soft)}
+.card-thumb{aspect-ratio:16/9; width:100%; object-fit:cover; display:block; background:#0e0e10; border-bottom:1px solid var(--line)}
+.card-thumb-ph{
+  aspect-ratio:16/9; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(180deg, var(--bg3), var(--bg1));
+  border-bottom:1px solid var(--line);
+  color:var(--txt3); font-size:36px; font-weight:660;
+}
+.card-body{padding:11px 12px 5px; min-width:0}
+.card-name{font-weight:600; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.card-meta{margin-top:2px; color:var(--txt3); font-size:12px}
+.card-actions{display:flex; align-items:center; gap:6px; padding:8px 10px 10px}
+.card-actions .spacer{flex:1}
+
+/* empty states */
+.empty{
+  flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:12px; text-align:center; padding:44px 20px; color:var(--txt2);
+}
+.empty .e-ic{color:var(--txt3); opacity:.7; display:flex}
+.empty h3{margin:0; font-size:16px; font-weight:640; color:var(--txt)}
+.empty p{margin:0; max-width:360px}
+
+/* ================= SETTINGS / ABOUT ================= */
+.page{background:var(--bg0)}
+.page-head{
+  display:flex; align-items:center; gap:12px; padding:12px 18px;
+  border-bottom:1px solid var(--line); background:var(--bg1);
+}
+.page-title{font-size:17px; font-weight:660; margin:0}
+.page-body{flex:1; overflow:auto; padding:22px 18px 44px}
+.page-narrow{width:min(620px,100%); margin:0 auto; display:flex; flex-direction:column; gap:12px}
+.row{
+  display:flex; align-items:center; gap:14px; padding:14px 16px;
+  background:var(--bg1); border:1px solid var(--line); border-radius:var(--r-md);
+}
+.row-main{flex:1; min-width:0}
+.row-title{font-weight:600; font-size:14px}
+.row-desc{margin-top:2px; color:var(--txt3); font-size:12.5px}
+
+.about{align-items:center; justify-content:center;
+  background:radial-gradient(640px 320px at 50% -60px, rgba(255,255,255,.055), transparent 70%), var(--bg0);
+}
+.about-inner{width:min(520px,94vw); height:100%; overflow:auto; text-align:center; padding:32px 0 50px; display:flex; flex-direction:column; align-items:center}
+.about-inner p{color:var(--txt2); max-width:420px; margin:14px 0 0}
+.about-list{margin:20px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:8px; text-align:left; width:min(420px,100%)}
+.about-list li{display:flex; gap:10px; align-items:flex-start; color:var(--txt2); font-size:13.5px}
+.about-list .ic{margin-top:2px; color:var(--txt3); flex:none}
+.about-foot{margin-top:26px}
+
+/* ================= EDITOR ================= */
+.editor{height:100%; display:flex; flex-direction:column; background:var(--bg0)}
+.ed-nav{
+  display:flex; align-items:center; gap:6px; height:50px; padding:0 10px; flex:none;
+  border-bottom:1px solid var(--line); background:var(--bg1);
+}
+.ed-nav .grow{flex:1; min-width:8px}
+.ed-nav .name-btn{
+  display:inline-flex; align-items:center; gap:8px; max-width:220px; height:36px; padding:0 10px;
+  border:1px solid transparent; border-radius:var(--r-sm); background:transparent; color:var(--txt);
+  font:inherit; font-weight:600; cursor:pointer;
+  transition:background-color var(--tr), border-color var(--tr);
+}
+.ed-nav .name-btn:hover{background:var(--bg2); border-color:var(--line)}
+.ed-nav .name-btn > span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.dirty-dot{width:7px; height:7px; border-radius:50%; background:var(--white); flex:none; opacity:0; transition:opacity var(--tr)}
+.dirty-dot.on{opacity:1}
+.save-btn{position:relative}
+.save-btn .dirty-dot{position:absolute; top:5px; right:5px}
+
+.seg{display:flex; align-items:center; gap:2px; padding:3px; border:1px solid var(--line); border-radius:var(--r-sm); background:var(--bg0); flex:none}
+.seg .btn{height:32px; border:0; background:transparent; color:var(--txt3); padding:0 12px}
+.seg .btn:hover{color:var(--txt); background:var(--bg2)}
+.seg .btn.on{background:var(--bg3); color:var(--txt); box-shadow:inset 0 0 0 1px var(--line2)}
+@media(pointer:coarse){ .seg .btn{height:38px} }
+
+.ed-body{flex:1; display:flex; min-height:0}
+.ed-panel{
+  width:288px; flex:none; min-height:0;
+  display:flex; flex-direction:column;
+  background:var(--bg1); border-right:1px solid var(--line);
+}
+.ed-viewport{flex:1; min-width:0; position:relative; display:flex; flex-direction:column}
+
+/* ---------- viewport ---------- */
+.vp-stage{
+  flex:1; position:relative; overflow:hidden; touch-action:none;
+  background-image:radial-gradient(rgba(255,255,255,.05) 1px, transparent 1.4px);
+  background-size:24px 24px;
+}
+.cnv{
+  position:absolute; left:0; top:0; transform-origin:0 0;
+  background:var(--canvas-bg,#0e0e10);
+  box-shadow:0 0 0 1px var(--line2), 0 14px 44px rgba(0,0,0,.45);
+}
+.vp-node{position:absolute; overflow:hidden; cursor:move; touch-action:none}
+.vp-node img{width:100%; height:100%; display:block; object-fit:fill; pointer-events:none}
+.vp-node.sel{outline:1.5px solid rgba(245,245,247,.95); outline-offset:1px; z-index:2}
+.vp-handle{
+  position:absolute; right:-7px; bottom:-7px; width:14px; height:14px;
+  background:var(--white); border:2px solid var(--bg0); border-radius:3px;
+  cursor:nwse-resize; display:none; touch-action:none;
+}
+.vp-node.sel .vp-handle{display:block}
+.cnv-empty{
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  color:var(--txt3); font-size:13px; pointer-events:none; text-align:center; padding:20px;
+}
+.vp-chip{
+  position:absolute; left:12px; bottom:12px; z-index:3; pointer-events:none;
+  padding:4px 10px; border:1px solid var(--line2); border-radius:99px;
+  background:rgba(12,12,14,.85); color:var(--txt3);
+  font-size:11.5px; font-family:var(--mono);
+}
+
+/* ---------- node panel ---------- */
+.np-head{display:flex; align-items:center; gap:8px; padding:10px 10px 8px; flex:none}
+.np-head .sect-label{flex:1; padding-left:2px}
+.np-cap{padding:0 12px 8px; color:var(--txt3); font-size:11.5px; flex:none}
+.np-list{flex:1; overflow:auto; padding:2px 8px 8px; display:flex; flex-direction:column; gap:2px; min-height:0}
+.np-row{
+  display:flex; align-items:center; gap:8px; height:36px; padding:0 8px; flex:none;
+  border-radius:6px; border:1px solid transparent; color:var(--txt2); cursor:pointer;
+  transition:background-color var(--tr), color var(--tr), border-color var(--tr);
+}
+.np-row:hover{background:var(--bg2); color:var(--txt)}
+.np-row.sel{background:var(--bg3); border-color:var(--line2); color:var(--txt); box-shadow:inset 2px 0 0 var(--white)}
+.np-row .n-ic{color:var(--txt3); flex:none; display:flex}
+.np-row.sel .n-ic{color:var(--txt)}
+.np-row .n-name{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13.5px}
+.np-row .n-act{display:none; gap:2px}
+.np-row.sel .n-act{display:flex}
+.np-empty{
+  flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:10px; text-align:center; color:var(--txt3); padding:20px; min-height:120px;
+}
+.np-insp{border-top:1px solid var(--line); padding:12px 12px 14px; display:flex; flex-direction:column; gap:10px; overflow:auto; flex:none; max-height:46%}
+.insp-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.insp-grid .input{width:100%}
+.insp-hint{color:var(--txt3); font-size:12.5px; text-align:center; padding:6px 0}
+
+/* ---------- player (Game Preview workspace) ---------- */
+.player{flex:1; position:relative; display:flex; min-width:0; background:#000}
+.player .vp-stage{background-image:none}
+.player-stop{position:absolute; top:12px; right:12px; z-index:5}
+.editor.play .ed-panel, .editor.play .ed-viewport{display:none}
+.editor:not(.play) .player{display:none}
+
+/* ---------- responsive editor (smaller screens) ---------- */
+@media(max-width:880px){
+  .ed-body{flex-direction:column}
+  .ed-panel{order:2; width:100%; max-height:44%; border-right:0; border-top:1px solid var(--line)}
+  .ed-viewport{order:1}
+  .ed-nav .name-btn{max-width:130px}
+  .seg .seg-label{display:none}
+  .seg .btn{padding:0 10px}
+}
+@media(max-width:560px){
+  .ed-nav{padding:0 6px; gap:4px}
+  .ed-nav .name-btn{display:none}
+  .hide-sm{display:none}
+}

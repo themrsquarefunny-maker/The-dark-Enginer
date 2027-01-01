@@ -1,0 +1,86 @@
+// core/project.js — headless project + node data model.
+// The node-type registry is the extension point for future node
+// types: add an entry, and the panel/viewport/player pick it up.
+// No DOM access here — pure data and validation.
+
+export const CANVAS_PRESETS = [
+  { id:'16-9', label:'Landscape 16:9', width:1280, height:720 },
+  { id:'1-1',  label:'Square 1:1',     width:1080, height:1080 },
+  { id:'9-16', label:'Portrait 9:16',  width:720,  height:1280 },
+];
+
+export const NODE_TYPES = {
+  image: {
+    id:'image',
+    label:'Image',
+    icon:'image',
+    description:'Displays an image on the canvas.',
+    defaults(){ return { w:320, h:180 }; },
+  },
+};
+
+export function listNodeTypes(){ return Object.values(NODE_TYPES); }
+
+export function uid(prefix){
+  return (prefix||'id') + '_' + Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-4);
+}
+
+function clampInt(v, min, max, fallback){
+  const n = Math.round(Number(v));
+  if(!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+export function createNode(type, opts = {}){
+  const t = NODE_TYPES[type];
+  if(!t) throw new Error('Unknown node type: ' + type);
+  const d = t.defaults();
+  return {
+    id: uid('node'),
+    type,
+    name: String(opts.name || t.label).slice(0,60),
+    x: clampInt(opts.x ?? 0, 0, 8192, 0),
+    y: clampInt(opts.y ?? 0, 0, 8192, 0),
+    w: clampInt(opts.w ?? d.w, 8, 4096, d.w),
+    h: clampInt(opts.h ?? d.h, 8, 4096, d.h),
+    src: typeof opts.src === 'string' ? opts.src : '',
+  };
+}
+
+export function createProject({ name = 'Untitled Project', presetId = '16-9' } = {}){
+  const preset = CANVAS_PRESETS.find(p => p.id === presetId) || CANVAS_PRESETS[0];
+  const now = Date.now();
+  return {
+    id: uid('prj'),
+    name: String(name).trim().slice(0,60) || 'Untitled Project',
+    createdAt: now,
+    updatedAt: now,
+    canvas: { width: preset.width, height: preset.height, background: '#0e0e10' },
+    nodes: [],
+  };
+}
+
+// Sanitizes persisted data before it reaches the app (bad files,
+// partial writes, unknown future node types are dropped safely).
+export function normalizeProject(raw){
+  const p = (raw && typeof raw === 'object') ? raw : {};
+  const now = Date.now();
+  const canvas = p.canvas || {};
+  const nodes = Array.isArray(p.nodes)
+    ? p.nodes.filter(n => n && NODE_TYPES[n.type]).map(n => createNode(n.type, n))
+    : [];
+  return {
+    id: String(p.id || uid('prj')),
+    name: String(p.name || 'Untitled Project').trim().slice(0,60) || 'Untitled Project',
+    createdAt: clampInt(p.createdAt, 0, 8.64e15, now),
+    updatedAt: clampInt(p.updatedAt, 0, 8.64e15, now),
+    canvas: {
+      width: clampInt(canvas.width, 64, 4096, 1280),
+      height: clampInt(canvas.height, 64, 4096, 720),
+      background: /^#[0-9a-fA-F]{6}$/.test(String(canvas.background||'')) ? canvas.background : '#0e0e10',
+    },
+    nodes,
+  };
+}
+
+export function cloneNodes(nodes){ return JSON.parse(JSON.stringify(nodes)); }
