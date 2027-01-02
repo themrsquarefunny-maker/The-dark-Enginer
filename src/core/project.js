@@ -16,8 +16,23 @@ export const NODE_TYPES = {
     id:'image',
     label:'Image',
     icon:'image',
-    description:'Displays an image on the canvas.',
+    description:'Displays an image on the canvas. Created empty — assign the image in Properties.',
     defaults(){ return { w:320, h:180 }; },
+    hasImage: true,
+  },
+  control: {
+    id:'control',
+    label:'Control',
+    icon:'layout',
+    description:'Basic UI container node. Prepared for future interface elements and child nodes.',
+    defaults(){ return { w:280, h:160, color:'#1a1a1e' }; },
+  },
+  button: {
+    id:'button',
+    label:'Button',
+    icon:'button',
+    description:'Pressable button node with text.',
+    defaults(){ return { w:200, h:48, text:'Button', color:'#f2f2f4', textColor:'#0b0b0d' }; },
   },
 };
 
@@ -50,9 +65,20 @@ export function createNode(type, opts = {}){
     rot: clampRot(opts.rot),
     sx: clampNum(opts.sx == null ? 1 : opts.sx, 0.05, 20, 1, 2),
     sy: clampNum(opts.sy == null ? 1 : opts.sy, 0.05, 20, 1, 2),
+    text: clip(opts.text != null ? opts.text : (d.text || ''), 60),
+    // invalid/missing colors fall back to the type default
+    color: pickHex(opts.color, '') || pickHex(d.color, ''),
+    textColor: pickHex(opts.textColor, '') || pickHex(d.textColor, ''),
     src: typeof opts.src === 'string' ? opts.src : '',
   };
 }
+
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+function pickHex(v, fallback){
+  return HEX_RE.test(String(v || '')) ? v : fallback;
+}
+
+function clip(v, n){ return String(v == null ? '' : v).trim().slice(0, n); }
 
 // rotation in degrees, kept in (-360, 360), rounded to 0.1
 function clampRot(v){

@@ -126,14 +126,14 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p apk
-          cp wrapper/android/app/build/outputs/apk/debug/app-debug.apk apk/TheDarkEnginer-alpha-0.3-debug.apk
+          cp wrapper/android/app/build/outputs/apk/debug/app-debug.apk apk/TheDarkEnginer-alpha-0.3.5-debug.apk
           ls -lh apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TheDarkEnginer-alpha-0.3-debug-apk
-          path: apk/TheDarkEnginer-alpha-0.3-debug.apk
+          name: TheDarkEnginer-alpha-0.3.5-debug-apk
+          path: apk/TheDarkEnginer-alpha-0.3.5-debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -142,7 +142,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "alpha-0.3-build.${{ github.run_number }}" \
-            apk/TheDarkEnginer-alpha-0.3-debug.apk \
-            --title "The Dark Enginer — Alpha 0.3 (build ${{ github.run_number }})" \
-            --notes "Functional debug APK of Interface Alpha 0.3 (Capacitor WebView). To install: download the APK, allow 'Install unknown apps' for your file manager, then open the APK. Projects are stored locally inside the app."
+          gh release create "alpha-0.3.5-build.${{ github.run_number }}" \
+            apk/TheDarkEnginer-alpha-0.3.5-debug.apk \
+            --title "The Dark Enginer — Alpha 0.3.5 (build ${{ github.run_number }})" \
+            --notes "Functional debug APK of Interface Alpha 0.3.5 (Capacitor WebView). To install: download the APK, allow 'Install unknown apps' for your file manager, then open the APK. Projects are stored locally inside the app."

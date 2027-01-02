@@ -94,13 +94,26 @@ export function duplicateProject(id){
   const src = loadProject(id);
   if(!src) return null;
   const now = Date.now();
+  // remap node ids AND script associations so duplicated projects never
+  // carry dangling script→node references
+  const idMap = new Map();
+  const nodes = src.nodes.map(n => {
+    const newId = uid('node');
+    idMap.set(n.id, newId);
+    return { ...n, id: newId };
+  });
+  const scripts = (src.scripts || []).map(s => ({
+    ...s,
+    targetNodeId: idMap.get(s.targetNodeId) || null,
+  }));
   const copy = {
     ...src,
     id: uid('prj'),
     name: (src.name + ' Copy').slice(0,60),
     createdAt: now,
     updatedAt: now,
-    nodes: src.nodes.map(n => ({ ...n, id: uid('node') })),
+    nodes,
+    scripts,
   };
   const prevEntry = getIndex().find(e => e.id === id);
   const thumb = (prevEntry && prevEntry.thumbnail) || null;

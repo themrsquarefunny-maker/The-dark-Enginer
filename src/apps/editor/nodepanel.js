@@ -1,22 +1,28 @@
 // apps/editor/nodepanel.js — three-section panel: NODES · SCRIPTS · PROPERTIES.
 // All sections stay mounted and are shown/hidden, so switching sections
-// never loses state (including open script editors). The Nodes section
-// keeps the hierarchy + add/delete; Properties is a grouped inspector;
-// Scripts (list + visual script workspace) live in scripteditor.js.
+// never loses state (including open script editors).
+// Alpha 0.3.5: the inspector adapts to the node type (only relevant
+// properties are shown), Image nodes get an image-resource section, and a
+// SCRIPT DEL NODO category manages script assignment.
 import { el, clear } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { toast } from '../../ui/toast.js';
 import { openPopover } from '../../ui/modal.js';
 import { listNodeTypes, NODE_TYPES } from '../../core/project.js';
 import { mountScriptsSection } from './scripteditor.js';
+import { processImageFile } from './imageimport.js';
 
-// Node-type creation flows (registry-driven). New node types plug in here.
+// Node-type creation flows (registry-driven). Image nodes are created
+// EMPTY — the image is assigned afterwards in Properties.
 const CREATE_FLOWS = {
-  image: (ctrl) => ctrl.addImageFlow(),
+  image: (ctrl) => ctrl.addNode('image'),
+  control: (ctrl) => ctrl.addNode('control'),
+  button: (ctrl) => ctrl.addNode('button'),
 };
 
 export function mountPanel(host, ctrl){
   const project = ctrl.project;
+  let scriptApi = null; // assigned after mount; actions run lazily
 
   // ---------- section nav ----------
   const SECTIONS = [
@@ -81,7 +87,7 @@ export function mountPanel(host, ctrl){
   const emptyEl = el('div', { class:'np-empty' },
     el('div', { class:'e-ic', html: icon('image', 36) }),
     el('div', { text:'No nodes yet' }),
-    el('div', { class:'hint', text:'Use “Add Node” to place your first Image.' })
+    el('div', { class:'hint', text:'Use “Add Node” to place your first node.' })
   );
   nodesSec.append(
     el('div', { class:'np-head' },
@@ -130,7 +136,7 @@ export function mountPanel(host, ctrl){
   }
 
   // =========================================================
-  // C. PROPERTIES — grouped inspector (Godot-inspired)
+  // C. PROPERTIES — type-aware grouped inspector
   // =========================================================
   const propsBody = el('div', { class:'props-body' });
   propsSec.append(
@@ -138,14 +144,14 @@ export function mountPanel(host, ctrl){
     propsBody
   );
 
-  let fields = null;
+  let fields = null; // { node, inputs: {key: input} }
 
   function numField(label, input, hint){
     return el('div', { class:'field' },
       el('label', { class:'field-label', text: label }), input,
       hint ? el('span', { class:'hint', style:{ fontSize:'11px' }, text: hint }) : null);
   }
-  function mkNum(node, key, min, max, dec){
+  function mkNum(node, key, min, max, dec, onApply){
     const step = dec ? (dec >= 2 ? '0.01' : '0.1') : '1';
     const input = el('input', { class:'input', type:'number', step, value: node[key], min, max,
       'aria-label': key.toUpperCase(),
@@ -154,74 +160,224 @@ export function mountPanel(host, ctrl){
         if(!Number.isFinite(raw)){ input.value = node[key]; return; }
         const f = Math.pow(10, dec || 0);
         const v = Math.round(Math.max(min, Math.min(max, raw)) * f) / f;
-        ctrl.commitProps(node, { [key]: v });
+        if(onApply) onApply(v); else ctrl.commitProps(node, { [key]: v });
       } });
     return input;
   }
-  function group(title, ...kids){
+  function group(title, note, ...kids){
     return el('div', { class:'prop-group' },
       el('div', { class:'prop-group-title', text: title }),
+      note ? el('div', { class:'hint', style:{ margin:'-4px 0 8px 2px' }, text: note }) : null,
       ...kids);
   }
 
+  // ---- IMAGE resource section (Image nodes only) ----
+  function imageSection(n){
+    const body = el('div', { class:'prop-img' });
+    if(n.src){
+      body.append(el('img', { class:'prop-img-thumb', src: n.src, alt:'Assigned image', decoding:'async' }));
+      body.append(el('div', { class:'prop-img-actions' },
+        el('button', { class:'btn sm', type:'button', onclick: () => importImage(n) },
+          el('span', { html: icon('image', 14) }), el('span', { text:'Replace image' })),
+        el('button', { class:'btn ghost sm', type:'button', onclick: () => {
+            ctrl.clearNodeImage(n.id);
+            renderInspector();
+          } }, el('span', { text:'Remove image' }))));
+    } else {
+      body.append(el('div', { class:'prop-img-empty' },
+        el('span', { class:'e-ic', html: icon('image', 26) }),
+        el('span', { text:'No image assigned' }),
+        el('span', { class:'hint', text:'The node renders as an empty placeholder until you assign an image.' }),
+        el('button', { class:'btn sm', type:'button', onclick: () => importImage(n) },
+          el('span', { html: icon('plus', 14) }), el('span', { text:'Import image' }))));
+    }
+    return group('Image', 'Stored locally inside the project. Large images are downscaled automatically.', body);
+  }
+
+  function importImage(n){
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*';
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0];
+      inp.remove();
+      if(!f) return;
+      try{
+        const r = await processImageFile(f);
+        ctrl.setNodeImage(n.id, r.src);
+        renderInspector();
+        toast('Image assigned.', { kind:'success' });
+      }catch(err){
+        if(err && err.code === 'too-large') toast('Image is too large for local storage — try a smaller file.', { kind:'warn' });
+        else toast('Could not import this image.', { kind:'warn' });
+      }
+    };
+    inp.click();
+  }
+
+  // ---- appearance (Control / Button) ----
+  const SWATCHES = ['#1a1a1e', '#26262c', '#0e0e10', '#3c3d46', '#b2b3bb', '#f2f2f4'];
+  function colorRow(labelText, node, key, onApply){
+    const sw = el('div', { class:'swatches' });
+    for(const c of SWATCHES){
+      const b = el('button', { class:'swatch' + (node[key] === c ? ' checked' : ''), type:'button',
+        style:{ background: c }, title: c, 'aria-label': labelText + ' ' + c });
+      b.addEventListener('click', () => {
+        for(const x of [...sw.children]) x.classList.remove('checked');
+        b.classList.add('checked');
+        if(onApply) onApply(c); else ctrl.commitProps(node, { [key]: c });
+      });
+      sw.append(b);
+    }
+    return el('div', { class:'field' }, el('label', { class:'field-label', text: labelText }), sw);
+  }
+
+  // ---- SCRIPT DEL NODO ----
+  function scriptSection(n){
+    const assigned = (project.scripts || []).filter(s => s.targetNodeId === n.id);
+    const body = el('div', { class:'prop-scripts' });
+
+    if(assigned.length){
+      for(const s of assigned){
+        body.append(el('div', { class:'scr-row' },
+          el('span', { class:'n-ic', html: icon('script', 14) }),
+          el('span', { class:'scr-main' },
+            el('span', { class:'n-name', text: s.name }),
+            el('span', { class:'scr-target', text: 'Extend ' + cap(s.targetNodeId === n.id ? n.type : '?') })),
+          el('span', { class:'n-act' },
+            el('button', { class:'btn ghost sm', type:'button',
+              html: icon('layout', 13) + '<span>Open</span>',
+              onclick: () => { show('scripts'); if(scriptApi) scriptApi.openScript(s.id); } }),
+            el('button', { class:'btn ghost iconbtn sm', type:'button', title:'Remove association', 'aria-label':'Remove script association',
+              html: icon('close', 13),
+              onclick: () => {
+                s.targetNodeId = null;
+                ctrl.markDirty();
+                ctrl.busE.emit('scripts:changed', {});
+                renderInspector();
+                toast('Script association removed.', { kind:'success' });
+              } }))));
+      }
+    } else {
+      body.append(el('div', { class:'hint', style:{ padding:'2px 2px 6px' },
+        text: (project.scripts || []).length
+          ? 'No script assigned to this node yet.'
+          : 'No scripts exist yet — create the first one for this node.' }));
+    }
+
+    const actions = el('div', { class:'prop-script-actions' },
+      el('button', { class:'btn sm', type:'button',
+        html: icon('plus', 14) + '<span>New script</span>',
+        onclick: () => {
+          if(!scriptApi) return;
+          scriptApi.createScriptFor(n);   // creates + assigns + opens
+          renderInspector();
+        } }),
+      el('button', { class:'btn ghost sm', type:'button',
+        html: icon('script', 14) + '<span>Assign existing…</span>',
+        onclick: () => {
+          const others = (project.scripts || []).filter(s => s.targetNodeId !== n.id);
+          if(!others.length){ toast('No other scripts to assign — create one first.', { kind:'warn' }); return; }
+          openPopover(propsBody, others.map(s => ({
+            label: s.name + (s.targetNodeId ? ' (→ ' + (ctrl.nodeById(s.targetNodeId) || { name:'?' }).name + ')' : ' (unassigned)'),
+            icon:'script',
+            onClick: () => {
+              s.targetNodeId = n.id;      // (re)assign — also moves it from another node
+              ctrl.markDirty();
+              ctrl.busE.emit('scripts:changed', {});
+              renderInspector();
+              toast('“' + s.name + '” assigned to ' + n.name + '.', { kind:'success' });
+            },
+          })), { align:'start' });
+        } }));
+    body.append(actions);
+
+    return group('SCRIPT DEL NODO', 'Scripts extend this node; their Extend block reflects its type automatically.', body);
+  }
+
+  // ---- inspector render ----
   function renderInspector(){
     clear(propsBody);
     fields = null;
     const n = ctrl.nodeById(ctrl.selectedId());
     if(!n){
-      propsBody.append(el('div', { class:'insp-hint', style:{ padding:'18px 8px' }, text:'Select a node to inspect its properties.' }));
+      propsBody.append(el('div', { class:'insp-hint', style:{ padding:'18px 8px' },
+        text:'Select a node to inspect its properties.' }));
       return;
     }
+    const inputs = {};
     const nameIn = el('input', { class:'input', type:'text', maxlength:'60', value: n.name, 'aria-label':'Node name',
       onchange: () => {
         const v = nameIn.value.trim();
         if(v && v !== n.name) ctrl.renameNode(n, v);
         else nameIn.value = n.name;
       } });
+    inputs.name = nameIn;
+    const parts = [group('Node', null, el('div', { class:'prop-grid' },
+      el('div', { class:'field', style:{ gridColumn:'1 / -1' } },
+        el('label', { class:'field-label', text:'Name' }), nameIn)))];
+
+    // node-type specific sections FIRST, so type resources lead the inspector
+    if(n.type === 'image') parts.push(imageSection(n));
+    if(n.type === 'button'){
+      const textIn = el('input', { class:'input', type:'text', maxlength:'60', value: n.text, 'aria-label':'Button text',
+        onchange: () => ctrl.commitProps(n, { text: textIn.value.trim().slice(0,60) || 'Button' }) });
+      inputs.text = textIn;
+      parts.push(group('Text', null, el('div', { class:'prop-grid' },
+        el('div', { class:'field', style:{ gridColumn:'1 / -1' } },
+          el('label', { class:'field-label', text:'Label' }), textIn))));
+    }
+    if(n.type === 'control' || n.type === 'button'){
+      parts.push(group('Appearance', null,
+        colorRow('Background', n, 'color'),
+        n.type === 'button' ? colorRow('Text color', n, 'textColor') : null));
+    }
+
+    // transform (all types)
     const xIn = mkNum(n, 'x', 0, Math.max(0, project.canvas.width - n.w));
     const yIn = mkNum(n, 'y', 0, Math.max(0, project.canvas.height - n.h));
     const rotIn = mkNum(n, 'rot', -360, 360, 1);
+    inputs.x = xIn; inputs.y = yIn; inputs.rot = rotIn;
+    parts.push(group('Transform', null, el('div', { class:'prop-grid' },
+      numField('Position X', xIn), numField('Position Y', yIn),
+      numField('Rotation °', rotIn, 'Degrees; positive = clockwise'))));
+
+    // size — scale applies to Image nodes (content multiplier);
+    // Control/Button render from w/h, so scale would be misleading: hidden.
     const wIn = mkNum(n, 'w', 16, project.canvas.width);
     const hIn = mkNum(n, 'h', 16, project.canvas.height);
-    const sxIn = mkNum(n, 'sx', 0.05, 20, 2);
-    const syIn = mkNum(n, 'sy', 0.05, 20, 2);
-    fields = { node:n, name:nameIn, x:xIn, y:yIn, w:wIn, h:hIn, rot:rotIn, sx:sxIn, sy:syIn };
-    propsBody.append(
-      group('Node', el('div', { class:'prop-grid' }, el('div', { class:'field', style:{ gridColumn:'1 / -1' } },
-        el('label', { class:'field-label', text:'Name' }), nameIn))),
-      group('Transform',
-        el('div', { class:'prop-grid' },
-          numField('Position X', xIn), numField('Position Y', yIn),
-          numField('Rotation °', rotIn, 'Degrees; positive = clockwise'))),
-      group('Size',
-        el('div', { class:'prop-grid' },
-          numField('Width', wIn), numField('Height', hIn),
-          numField('Scale X', sxIn, 'Content multiplier (1 = original)'), numField('Scale Y', syIn))),
-      el('div', { class:'insp-hint', text:'Values apply on Enter or blur. Editing tools live above the viewport.' })
-    );
+    inputs.w = wIn; inputs.h = hIn;
+    const sizeKids = [numField('Width', wIn), numField('Height', hIn)];
+    if(n.type === 'image'){
+      const sxIn = mkNum(n, 'sx', 0.05, 20, 2);
+      const syIn = mkNum(n, 'sy', 0.05, 20, 2);
+      inputs.sx = sxIn; inputs.sy = syIn;
+      sizeKids.push(numField('Scale X', sxIn, 'Content multiplier (1 = original)'), numField('Scale Y', syIn));
+    }
+    parts.push(group('Size', null, el('div', { class:'prop-grid' }, ...sizeKids)));
+
+    parts.push(scriptSection(n));
+    parts.push(el('div', { class:'insp-hint', text:'Values apply on Enter or blur. Editing tools live above the viewport.' }));
+
+    fields = { node: n, inputs };
+    for(const p of parts) if(p) propsBody.append(p);
   }
+
   function syncInspector(patchKeys){
     if(!fields) return;
     const n = fields.node;
     if(ctrl.nodeById(ctrl.selectedId()) !== n){ renderInspector(); return; }
-    const sync = (input, key) => {
-      if(document.activeElement !== input) input.value = n[key];
-    };
-    const keys = patchKeys || Object.keys(fields).filter(k => k !== 'node');
-    if(keys.includes('name')) sync(fields.name, 'name');
-    if(keys.includes('x')) sync(fields.x, 'x');
-    if(keys.includes('y')) sync(fields.y, 'y');
-    if(keys.includes('w')) sync(fields.w, 'w');
-    if(keys.includes('h')) sync(fields.h, 'h');
-    if(keys.includes('rot')) sync(fields.rot, 'rot');
-    if(keys.includes('sx')) sync(fields.sx, 'sx');
-    if(keys.includes('sy')) sync(fields.sy, 'sy');
+    const keys = patchKeys || Object.keys(fields.inputs);
+    for(const k of keys){
+      const input = fields.inputs[k];
+      if(input && document.activeElement !== input) input.value = n[k];
+    }
   }
 
   // =========================================================
   // B. SCRIPTS — list + visual script workspace (scripteditor.js)
   // =========================================================
-  const scriptsApi = mountScriptsSection(scriptsSec, ctrl);
+  scriptApi = mountScriptsSection(scriptsSec, ctrl);
 
   // ---------- subscriptions ----------
   const offNp = ctrl.busE.on('np:changed', (d) => {
@@ -240,13 +396,17 @@ export function mountPanel(host, ctrl){
     renderInspector();
   });
   const offScripts = ctrl.busE.on('scripts:changed', () => {
-    // node list may have changed (renames/deletes) — keep extend selectors honest
-    scriptsApi.refreshTargets();
+    // script assignments changed — refresh extend headers + subtitles,
+    // and the inspector's SCRIPT DEL NODO section
+    if(scriptApi) scriptApi.refreshTargets();
+    if(active === 'props') renderInspector();
   });
 
   renderList();
   renderInspector();
   show('nodes');
 
-  return { destroy(){ offNp(); offSel(); offScripts(); scriptsApi.destroy(); } };
+  return { destroy(){ offNp(); offSel(); offScripts(); if(scriptApi) scriptApi.destroy(); } };
 }
+
+function cap(s){ return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }

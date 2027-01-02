@@ -2,8 +2,18 @@
 // Scripts and blocks are pure data for the visual editor. Nothing in this
 // module executes behavior; runtime support is future work and must never
 // be implied. Imports nothing from project.js to stay cycle-free.
+//
+// Alpha 0.3.5: block compatibility system. Every block declares its
+// category, allowed placement and supported node types; connectors declare
+// per-signal node compatibility. Extend Node has NO editable selector —
+// its declaration reflects the type of the node the script is assigned to
+// (assignment lives in Properties → SCRIPT DEL NODO).
 
-export const CONNECT_SIGNALS = ['pulsar', 'alternar'];
+export const SIGNALS = {
+  pulsar:   { nodeTypes: ['button'],         hint: 'button press' },
+  alternar: { nodeTypes: ['button', 'control'], hint: 'toggled state' },
+};
+export const CONNECT_SIGNALS = Object.keys(SIGNALS);
 
 const IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -15,39 +25,56 @@ export const BLOCK_DEFS = {
     label: 'Extend Node',
     container: true,
     mandatory: true,
-    description: 'Declares which node the script extends. Must be the first block; its area holds variable declarations.',
+    nodeTypes: ['image', 'control', 'button'],
+    description: 'Mandatory first block. Declares which node type the script extends — determined automatically by the assigned node (Properties → SCRIPT DEL NODO).',
   },
   func_iniciar: {
     id: 'func_iniciar',
     category: 'function',
     label: 'func _iniciar():',
     container: true,
+    nodeTypes: ['image', 'control', 'button'],
     description: 'Initialization function. Contents are intended to run when the node initializes (runtime in a future alpha).',
   },
   func_custom: {
     id: 'func_custom',
     category: 'function',
-    label: 'func …():',
+    label: 'func name(parameters):',
     container: true,
+    nodeTypes: ['image', 'control', 'button'],
     description: 'Custom function declaration — func name(parameters):',
   },
   var: {
     id: 'var',
     category: 'content',
-    label: 'variable',
+    label: 'Variable',
     container: false,
+    nodeTypes: ['image', 'control', 'button'],
     description: 'Variable declaration with an initial value.',
   },
   connect: {
     id: 'connect',
     category: 'content',
-    label: '.conectar()',
+    label: 'Connector (.conectar)',
     container: false,
-    description: 'Signal connection — pulsar.conectar(target) or alternar.conectar(target).',
+    nodeTypes: ['button', 'control'],
+    description: 'Signal connection — signal.conectar(target). Available signals depend on the assigned node type.',
   },
 };
 
 export function listBlockTypes(){ return Object.values(BLOCK_DEFS); }
+
+export function signalIsCompatible(signal, nodeType){
+  const s = SIGNALS[signal];
+  return !!(s && nodeType && s.nodeTypes.indexOf(nodeType) >= 0);
+}
+
+// "Image" / "Control" / "Button" — the type name shown by the Extend block.
+export function extendTypeName(script, project){
+  if(!script || !script.targetNodeId || !project) return null;
+  const n = (project.nodes || []).find(x => x.id === script.targetNodeId);
+  return n ? n.type : null;
+}
 
 let seq = 0;
 function suid(prefix){
@@ -131,12 +158,14 @@ export function sanitizeScripts(raw, nodes){
   return out;
 }
 
-// Structural validation. Returns [{blockId|null, message}] — empty = valid.
+// Structural + compatibility validation.
+// Returns [{blockId|null, message}] — empty = valid.
 // Purely editorial rules; no behavioral semantics are claimed.
 export function validateScript(script, project){
   const errors = [];
   const blocks = (script && script.blocks) || [];
-  const nodeIds = new Set(((project && project.nodes) || []).map(n => n.id));
+  const nodes = (project && project.nodes) || [];
+  const nodeIds = new Set(nodes.map(n => n.id));
 
   const extCount = blocks.filter(b => b.type === 'extend').length;
   if(extCount === 0){
@@ -145,9 +174,14 @@ export function validateScript(script, project){
   if(extCount > 1){
     errors.push({ blockId: null, message: 'Only one Extend Node block is allowed.' });
   }
-  if(!script.targetNodeId || !nodeIds.has(script.targetNodeId)){
-    errors.push({ blockId: (blocks.find(b => b.type === 'extend') || {}).id || null,
-      message: 'Extend Node must target an existing node of this project.' });
+
+  const assigned = script.targetNodeId && nodes.find(n => n.id === script.targetNodeId) ? nodes.find(n => n.id === script.targetNodeId) : null;
+  const ext = blocks.find(b => b.type === 'extend');
+  if(script.targetNodeId && !assigned){
+    errors.push({ blockId: ext ? ext.id : null, message: 'The assigned node no longer exists — reassign this script in Properties → SCRIPT DEL NODO.' });
+  }
+  if(!script.targetNodeId){
+    errors.push({ blockId: ext ? ext.id : null, message: 'This script is not assigned to a node. Assign it in Properties → SCRIPT DEL NODO.' });
   }
 
   blocks.forEach((b, index) => {
@@ -188,6 +222,10 @@ export function validateScript(script, project){
         }
         if(CONNECT_SIGNALS.indexOf(c.signal) < 0){
           errors.push({ blockId: c.id, message: 'Connection must start from "pulsar" or "alternar".' });
+        } else if(assigned && !signalIsCompatible(c.signal, assigned.type)){
+          errors.push({ blockId: c.id,
+            message: '"' + c.signal + '" requires a ' + SIGNALS[c.signal].nodeTypes.join('/') +
+              ' node — this script is assigned to a ' + assigned.type + ' node.' });
         }
         if(!String(c.target || '').trim()){
           errors.push({ blockId: c.id, message: 'Connection target is required inside the parentheses.' });

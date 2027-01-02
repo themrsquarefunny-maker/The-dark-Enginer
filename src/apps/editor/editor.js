@@ -12,13 +12,13 @@ import { toast } from '../../ui/toast.js';
 import { openModal, confirmDialog, promptDialog } from '../../ui/modal.js';
 import { el, clamp } from '../../ui/dom.js';
 
+
 import { buildNavbar } from './navbar.js';
 import { buildToolbar } from './toolbar.js';
 import { mountPanel } from './nodepanel.js';
 import { mountViewport } from './viewport.js';
 import { mountPreview } from './preview.js';
 import { renderThumbnail } from './thumbnail.js';
-import { processImageFile } from './imageimport.js';
 
 export function mount(root, { id, play = false } = {}){
   const project = loadProject(id);
@@ -112,20 +112,21 @@ export function mount(root, { id, play = false } = {}){
     redo(){ const e = history.redo(); emitHist(); if(e) markDirty(); },
 
     // node ops (history-tracked)
-    addImageNode({ src, w, h, name }){
-      const node = createNode('image', {
-        src, w, h, name,
-        x: Math.round(project.canvas.width / 2 - w / 2),
-        y: Math.round(project.canvas.height / 2 - h / 2),
+    addNode(type, opts = {}){
+      const node = createNode(type, {
+        ...opts,
+        x: Math.round(project.canvas.width / 2 - (opts.w || 200) / 2),
+        y: Math.round(project.canvas.height / 2 - (opts.h || 100) / 2),
       });
       addNodeRaw(node, project.nodes.length);
       select(node.id);
       const idx = project.nodes.indexOf(node);
       commit({
-        label:'Add image',
+        label:'Add ' + type + ' node',
         undo: () => removeNodeRaw(node.id),
         redo: () => addNodeRaw(node, idx),
       });
+      return node;
     },
     removeNodeFlow(node){
       confirmDialog({
@@ -216,29 +217,19 @@ export function mount(root, { id, play = false } = {}){
     },
 
     // image node creation (file import)
-    addImageFlow(){
-      const inp = document.createElement('input');
-      inp.type = 'file';
-      inp.accept = 'image/*';
-      inp.onchange = async () => {
-        const f = inp.files && inp.files[0];
-        inp.remove();
-        if(!f) return;
-        try{
-          const r = await processImageFile(f);
-          const s = Math.min(1, (project.canvas.width * 0.45) / r.w, (project.canvas.height * 0.45) / r.h);
-          ctrl.addImageNode({
-            src: r.src,
-            w: Math.max(16, Math.round(r.w * s)),
-            h: Math.max(16, Math.round(r.h * s)),
-            name: (f.name.replace(/\.[^.]+$/, '').slice(0,40)) || 'Image',
-          });
-        }catch(err){
-          if(err && err.code === 'too-large') toast('Image is too large for local storage — try a smaller file.', { kind:'warn' });
-          else toast('Could not import this image.', { kind:'warn' });
-        }
-      };
-      inp.click();
+    // image resource assignment (Properties → Image). Not undoable:
+    // data URLs are far too large for practical history snapshots.
+    setNodeImage(nid, src){
+      const n = ctrl.nodeById(nid);
+      if(!n) return;
+      patchNodeRaw(n, { src: String(src || '') });
+      markDirty();
+    },
+    clearNodeImage(nid){
+      const n = ctrl.nodeById(nid);
+      if(!n) return;
+      patchNodeRaw(n, { src: '' });
+      markDirty();
     },
 
     // save / exit / workspaces

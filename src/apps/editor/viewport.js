@@ -5,6 +5,7 @@
 // committed to history once per gesture. Pinch-zoom and wheel-zoom are
 // supported; two-finger input always wins over single-pointer gestures.
 import { el, clear, clamp } from '../../ui/dom.js';
+import { icon } from '../../ui/icons.js';
 import { loadSettings } from '../../core/settings.js';
 
 const TOOL_LIST = ['pan', 'select', 'move', 'scale', 'rotate'];
@@ -20,10 +21,27 @@ export function applyNodeStyle(elm, n){
   elm.style.height = n.h + 'px';
 }
 
+// type-aware content for a node element (shared by editor viewport + preview)
+export function nodeContentEl(n){
+  if(n.type === 'image'){
+    if(n.src) return el('img', { src: n.src, alt: n.name, decoding:'async', draggable:'false' });
+    return el('div', { class:'vp-emptyimg' },
+      el('span', { html: icon('image', 20) }),
+      el('span', { text:'No image assigned' }));
+  }
+  if(n.type === 'control'){
+    return el('div', { class:'vp-ctrl', style:{ background: n.color || 'transparent' } });
+  }
+  if(n.type === 'button'){
+    return el('div', { class:'vp-btn', style:{ background: n.color || '#f2f2f4', color: n.textColor || '#0b0b0d' }, text: n.text || 'Button' });
+  }
+  return el('div', { class:'vp-emptyimg' }, el('span', { text: n.name }));
+}
+
 export function buildNodeEl(node, { interactive = false, onPointerDown, onHandleDown, onRotateDown } = {}){
   const d = el('div', { class:'vp-node', dataset:{ id: node.id } });
   applyNodeStyle(d, node);
-  d.append(el('img', { src: node.src || '', alt: node.name, decoding:'async', draggable:'false' }));
+  d.append(nodeContentEl(node));
   if(interactive){
     d.addEventListener('pointerdown', (e) => onPointerDown(e, node, d));
     const corners = ['tl', 'tr', 'bl', 'br'];
@@ -379,7 +397,16 @@ export function mountViewport(host, ctrl){
     } else if(d.kind === 'update'){
       const e2 = els.get(d.id);
       const n = ctrl.nodeById(d.id);
-      if(e2 && n) applyNodeStyle(e2, n);
+      if(e2 && n){
+        applyNodeStyle(e2, n);
+        // content-affecting properties (image src, button text/colors) must
+        // refresh the element's content, not just its transform
+        const CONTENT_KEYS = ['src', 'text', 'color', 'textColor'];
+        if(d.patch && Object.keys(d.patch).some(k => CONTENT_KEYS.indexOf(k) >= 0)){
+          if(e2.firstChild) e2.removeChild(e2.firstChild);
+          e2.insertBefore(nodeContentEl(n), e2.firstChild);
+        }
+      }
     } else if(d.kind === 'canvas'){
       cw = project.canvas.width;
       ch = project.canvas.height;
