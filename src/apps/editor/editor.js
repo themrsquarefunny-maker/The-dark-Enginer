@@ -4,7 +4,7 @@
 // DOM in targeted ways (no full re-renders on every change).
 import { EventBus } from '../../core/events.js';
 import { History } from '../../core/history.js';
-import { loadProject, saveProject, touchOpened } from '../../core/storage.js';
+import { loadProject, saveProject, touchOpened, initStorage, mirrorProjectToFolder } from '../../core/storage.js';
 import { loadSettings } from '../../core/settings.js';
 import { createNode, nodeAbsOffset } from '../../core/project.js';
 import { navigate } from '../router.js';
@@ -20,15 +20,43 @@ import { mountViewport } from './viewport.js';
 import { mountPreview } from './preview.js';
 import { renderThumbnail } from './thumbnail.js';
 
+// Projects load asynchronously from IndexedDB (Alpha 0.3.8): the screen
+// mounts instantly with a loading shell, then builds the editor once the
+// document arrives. A cancelled navigation never builds a stale editor.
 export function mount(root, { id, play = false } = {}){
-  const project = loadProject(id);
-  if(!project){
-    toast('Project could not be loaded.', { kind:'warn' });
+  let api = null;
+  let cancelled = false;
+  const shell = el('div', { class:'ed-loading', 'aria-live':'polite' },
+    el('div', { class:'hint', text:'Loading project…' }));
+  root.append(shell);
+  (async () => {
+    await initStorage();
+    if(cancelled) return;
+    const project = await loadProject(id);
+    if(cancelled) return;
+    shell.remove();
+    if(!project){
+      toast('Project could not be loaded.', { kind:'warn' });
+      navigate('library');
+      return;
+    }
+    touchOpened(id);
+    api = buildEditor(root, project, { play });
+  })().catch((err) => {
+    if(cancelled) return;
+    shell.remove();
+    toast('Project could not be loaded — ' + (err && err.message ? err.message : 'storage error') + '.', { kind:'warn' });
     navigate('library');
-    return { destroy(){} };
-  }
-  touchOpened(id);
+  });
+  return {
+    destroy(){
+      cancelled = true;
+      if(api) api.destroy();
+    },
+  };
+}
 
+function buildEditor(root, project, { play = false } = {}){
   const busE = new EventBus();
   const history = new History();
   const state = {
@@ -36,7 +64,15 @@ export function mount(root, { id, play = false } = {}){
     mode: play ? 'preview' : 'edit',
     tool: 'select',
     toolOpts: { keepRatio:false, snapRotate:false },
+    saving:false, lastSavedAt:null, lastSaveError:null,
+    openedAt: Date.now(), lastAutoAt: Date.now(),
   };
+  function emitSaveState(phase){
+    busE.emit('save:state', {
+      phase, at: state.lastSavedAt, error: state.lastSaveError,
+      autosaveEnabled: (project.settings && project.settings.autosaveEnabled !== false),
+    });
+  }
 
   // ---------- DOM scaffold ----------
   const navHost = el('header', { class:'ed-nav' });
@@ -288,6 +324,13 @@ export function mount(root, { id, play = false } = {}){
 
     // save / exit / workspaces
     save: (quiet) => save(quiet),
+    lastSavedAt: () => state.lastSavedAt,
+    setProjectSettings(patch){
+      project.settings = project.settings || { autosaveEnabled:true, autosaveMinutes:5 };
+      Object.assign(project.settings, patch);
+      markDirty();
+      busE.emit('proj:changed', { settings: { ...project.settings } });
+    },
     enterPlay(){
       if(state.mode === 'preview') return;
       state.mode = 'preview';
@@ -303,19 +346,56 @@ export function mount(root, { id, play = false } = {}){
     exitToMenu,
   };
 
-  async function save(quiet){
+  async function save(quiet, { autosave = false } = {}){
+    if(state.saving) return false; // never overlap writes
+    state.saving = true;
+    state.lastSaveError = null;
+    emitSaveState('saving');
     try{
       const thumb = await renderThumbnail(project);
-      saveProject(project, thumb);
+      const r = await saveProject(project, thumb);
       state.dirty = false;
+      state.lastSavedAt = (r && r.updatedAt) || Date.now();
       busE.emit('dirty:changed', { dirty:false });
+      emitSaveState('saved');
       if(!quiet) toast('Project saved.', { kind:'success' });
+      // best-effort mirror into the user-chosen project folder (when one is
+      // set and the browser grants access). Failures never block the save.
+      mirrorProjectToFolder(project).then((m) => {
+        if(m && m.errors.length){
+          state.lastSaveError = m.errors[0];
+          emitSaveState('saved');
+        }
+      }).catch(() => {});
       return true;
     }catch(err){
-      if(!quiet) toast('Storage is full — remove old projects or large images, then save again.', { kind:'warn' });
+      // the failed write was aborted by the transaction — the last valid
+      // saved version is intact; surface an honest error instead.
+      state.lastSaveError = err && err.message ? err.message : 'storage error';
+      emitSaveState('failed');
+      if(!quiet) toast('Save failed — ' + state.lastSaveError + '. Your last saved version is intact.', { kind:'warn' });
       return false;
+    }finally{
+      state.saving = false;
     }
   }
+
+  // ---------- autosave ----------
+  // Saves every N minutes (project setting, default 5) ONLY when the project
+  // has unsaved changes. A save in progress is never interrupted; a failed
+  // autosave leaves the dirty flag set so the next tick (or manual save)
+  // retries, and the status chip keeps showing the failure.
+  const AUTOSAVE_GRANULARITY_MS = 30000;
+  const autosaveTimer = setInterval(() => {
+    if(state.exiting || state.saving) return;
+    const s = project.settings || {};
+    if(s.autosaveEnabled === false) return;
+    if(!state.dirty) return;
+    const mins = Number(s.autosaveMinutes) || 5;
+    if(Date.now() - state.lastAutoAt < mins * 60000) return;
+    state.lastAutoAt = Date.now();
+    save(true, { autosave:true });
+  }, AUTOSAVE_GRANULARITY_MS);
 
   async function exitToMenu(){
     if(state.exiting) return;
@@ -323,7 +403,7 @@ export function mount(root, { id, play = false } = {}){
     if(loadSettings().autosaveOnExit){
       const ok = await save(true);
       if(ok){ navigate('menu'); return; }
-      toast('Autosave failed — storage is full.', { kind:'warn' });
+      toast('Autosave on exit failed — ' + (state.lastSaveError || 'storage error') + '.', { kind:'warn' });
     }
     state.exiting = true;
     openModal({
@@ -376,6 +456,7 @@ export function mount(root, { id, play = false } = {}){
 
   return {
     destroy(){
+      clearInterval(autosaveTimer);
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('beforeunload', onBeforeUnload);
       try{ vpApi.destroy(); }catch(err){}

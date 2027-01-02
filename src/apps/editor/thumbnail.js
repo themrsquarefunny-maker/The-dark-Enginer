@@ -4,6 +4,7 @@
 // are invisible in output — but their children still draw at absolute
 // (hierarchy-resolved) positions.
 import { nodeAbsOffset, drawOrder } from '../../core/project.js';
+import { resolveAssetUrl } from '../../core/assets.js';
 
 export function renderThumbnail(project, width = 320){
   return new Promise((resolve) => {
@@ -28,14 +29,18 @@ export function renderThumbnail(project, width = 320){
     for(const n of drawList){
       if(n.type === 'image'){
         pending++;
-        const im = new Image();
-        im.onload = () => {
+        resolveAssetUrl(project.id, n.src).then((url) => {
           if(cancelled) return;
-          drawNode(n, im);
-          if(--pending === 0) finish();
-        };
-        im.onerror = () => { if(--pending === 0) finish(); };
-        im.src = n.src;
+          if(!url){ if(--pending === 0) finish(); return; }
+          const im = new Image();
+          im.onload = () => {
+            if(cancelled) return;
+            drawNode(n, im);
+            if(--pending === 0) finish();
+          };
+          im.onerror = () => { if(--pending === 0) finish(); };
+          im.src = url;
+        }).catch(() => { if(--pending === 0) finish(); });
       } else {
         drawNode(n, null);
       }

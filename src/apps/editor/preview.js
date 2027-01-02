@@ -161,7 +161,7 @@ export function mountPreview(host, ctrl){
     // draw order: parents before children; children positioned relative to
     // their parent (Control containers render invisible — nodeContentEl)
     for(const n of drawOrder(project.nodes)){
-      cnv.append(buildNodeEl(n, { offset: nodeAbsOffset(n, byId) }));
+      cnv.append(buildNodeEl(n, { offset: nodeAbsOffset(n, byId), projectId: project.id }));
     }
     applyDisplay();
   }

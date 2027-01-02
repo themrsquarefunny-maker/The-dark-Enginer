@@ -9,6 +9,7 @@ import { icon } from '../../ui/icons.js';
 import { openModal } from '../../ui/modal.js';
 import { CANVAS_PRESETS } from '../../core/project.js';
 import { loadSettings, updateSetting } from '../../core/settings.js';
+import { openAssetBrowser } from './assetpicker.js';
 
 const BG_CHOICES = ['#0e0e10', '#060607', '#1a1a1e', '#26262c', '#f2f2f4'];
 
@@ -24,6 +25,24 @@ export function buildNavbar(host, ctrl){
   const saveDot = el('span', { class:'dirty-dot' });
   const saveBtn = el('button', { class:'btn ghost iconbtn save-btn', type:'button', title:'Save (Ctrl+S)', 'aria-label':'Save',
     html: icon('save', 17), onclick: () => ctrl.save() }, saveDot);
+  // autosave / manual save status: Saving… · Saved HH:MM · Save failed
+  const saveState = el('button', { class:'btn ghost sm save-state', type:'button', title:'Save status', 'aria-label':'Save status',
+    onclick: () => ctrl.save() }, el('span', { class:'save-state-txt', text:'' }));
+  const fmtTime = (ts) => {
+    const d = new Date(ts);
+    return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+  };
+  ctrl.busE.on('save:state', (s2) => {
+    const txt = saveState.querySelector('.save-state-txt');
+    saveState.classList.remove('bad', 'busy');
+    if(s2.phase === 'saving'){ txt.textContent = 'Saving…'; saveState.classList.add('busy'); }
+    else if(s2.phase === 'saved'){
+      txt.textContent = 'Saved ' + (s2.at ? fmtTime(s2.at) : '');
+      if(s2.error){ txt.textContent = 'Saved · folder sync issue'; saveState.classList.add('bad'); }
+    }
+    else if(s2.phase === 'failed'){ txt.textContent = 'Save failed'; saveState.classList.add('bad'); }
+    else txt.textContent = '';
+  });
 
   const nameSpan = el('span', { text: project.name });
   const nameBtn = el('button', { class:'name-btn', type:'button', title:'Rename project',
@@ -39,7 +58,9 @@ export function buildNavbar(host, ctrl){
   const seg = el('div', { class:'seg', role:'tablist', 'aria-label':'Editor workspace' }, seg2d, segPlay);
 
   // ----- group 3: project & editor settings -----
-  const projBtn = el('button', { class:'btn ghost iconbtn', type:'button', title:'Project settings (canvas size, background)',
+  const assetsBtn = el('button', { class:'btn ghost iconbtn', type:'button', title:'Assets (project resource browser)',
+    'aria-label':'Assets', html: icon('image', 17), onclick: () => openAssetBrowser({ project, mode:'manage' }) });
+  const projBtn = el('button', { class:'btn ghost iconbtn', type:'button', title:'Project settings (canvas, background, autosave)',
     'aria-label':'Project settings', html: icon('gear', 17), onclick: openProjectSettings });
   const editBtn = el('button', { class:'btn ghost iconbtn', type:'button', title:'Editor settings (grid, zoom behavior)',
     'aria-label':'Editor settings', html: icon('sliders', 17), onclick: openEditorSettings });
@@ -51,6 +72,7 @@ export function buildNavbar(host, ctrl){
     seg2d.disabled = playing;
     segPlay.disabled = playing;
     saveBtn.disabled = playing;
+    assetsBtn.disabled = playing;
     projBtn.disabled = playing;
     editBtn.disabled = playing;
     backBtn.disabled = playing;
@@ -67,6 +89,7 @@ export function buildNavbar(host, ctrl){
     let chosenBg = c.background;
 
     const errRef = el('div', { class:'form-err' });
+    const autoIn = el('input', { type:'checkbox', checked: (project.settings && project.settings.autosaveEnabled !== false), 'aria-label':'Autosave enabled' });
     const wIn = el('input', { class:'input', type:'number', min:'64', max:'4096', step:'1', value: c.width, 'aria-label':'Custom canvas width' });
     const hIn = el('input', { class:'input', type:'number', min:'64', max:'4096', step:'1', value: c.height, 'aria-label':'Custom canvas height' });
     const customRow = el('div', { class:'insp-grid' },
@@ -132,6 +155,13 @@ export function buildNavbar(host, ctrl){
         el('div', { class:'field', style:{ marginTop:'8px' } },
           el('span', { class:'field-label', text:'Background' }),
           el('div', { class:'swatches' }, ...swatches)),
+        el('div', { class:'field', style:{ marginTop:'12px' } },
+          el('span', { class:'field-label', text:'Autosave' }),
+          el('div', { class:'row' },
+            el('div', { class:'row-main' },
+              el('div', { class:'row-title', text:'Save automatically every 5 minutes' }),
+              el('div', { class:'row-desc', text:'Only when the project changed. Manual Save always stays available.' })),
+            el('label', { class:'switch' }, autoIn, el('span', { class:'knob' })))),
         el('div', { class:'hint', style:{ marginTop:'10px' } },
           'The canvas is the real project resolution — the editor viewport zooms and pans independently.')
       ),
@@ -148,6 +178,7 @@ export function buildNavbar(host, ctrl){
               }
             }
             ctrl.setCanvas({ width: w, height: h, background: chosenBg });
+            ctrl.setProjectSettings({ autosaveEnabled: autoIn.checked });
             close();
           } },
       ],
@@ -187,6 +218,6 @@ export function buildNavbar(host, ctrl){
 
   host.append(backBtn, el('span', { class:'sep' }), nameBtn,
     el('span', { class:'grow' }), seg, el('span', { class:'grow' }),
-    saveBtn, el('span', { class:'sep' }),
-    projBtn, editBtn);
+    saveBtn, saveState, el('span', { class:'sep' }),
+    assetsBtn, projBtn, editBtn);
 }

@@ -5,7 +5,7 @@ import { mount as mountLibrary } from './apps/library.js';
 import { mount as mountSettings } from './apps/settings.js';
 import { mount as mountAbout } from './apps/about.js';
 import { mount as mountEditor } from './apps/editor/editor.js';
-import { storageAvailable } from './core/storage.js';
+import { initStorage, backendName } from './core/storage.js';
 import { loadSettings } from './core/settings.js';
 import { bus } from './core/events.js';
 import { toast } from './ui/toast.js';
@@ -24,8 +24,12 @@ bus.on('settings:changed', applyMotion);
 
 navigate('menu');
 
-if(!storageAvailable){
+// run the storage bootstrap (IndexedDB open + one-time legacy migration)
+// immediately at boot so the menu/library/editor always see migrated data.
+initStorage();
+
+if(backendName !== 'indexeddb'){
   setTimeout(() => {
-    toast('Local storage is unavailable in this context — projects will last for this session only.', { kind:'warn', timeout: 6000 });
+    toast('Persistent storage is unavailable in this context — projects will last for this session only.', { kind:'warn', timeout: 6000 });
   }, 800);
 }

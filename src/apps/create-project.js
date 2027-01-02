@@ -4,7 +4,7 @@ import { toast } from '../ui/toast.js';
 import { openModal } from '../ui/modal.js';
 import { navigate } from './router.js';
 import { createProject, CANVAS_PRESETS } from '../core/project.js';
-import { saveProject } from '../core/storage.js';
+import { saveProject, initStorage } from '../core/storage.js';
 
 export function createProjectFlow(){
   let preset = CANVAS_PRESETS[0];
@@ -28,12 +28,15 @@ export function createProjectFlow(){
     return row;
   });
 
-  const create = (close) => {
+  const create = async (close) => {
     const name = nameInput.value.trim() || 'Untitled Project';
     const project = createProject({ name, presetId: preset.id });
-    try{ saveProject(project); }
+    try{
+      await initStorage();
+      await saveProject(project);
+    }
     catch(err){
-      toast('Storage is full — the project could not be created. Remove old projects or images first.', { kind:'warn' });
+      toast('The project could not be created — ' + (err && err.message ? err.message : 'storage error') + '.', { kind:'warn' });
       return;
     }
     close();
