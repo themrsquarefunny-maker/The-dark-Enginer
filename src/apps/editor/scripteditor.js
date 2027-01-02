@@ -27,11 +27,35 @@ export function mountScriptsSection(host, ctrl){
   let selectedBlockId = null; // block selection inside the workspace
   let errors = [];            // [{blockId|null, message}]
 
-  // ---------- scaffolding (both views stay mounted) ----------
+  // ---------- scaffolding ----------
+  // The list stays in the panel section; the workspace is a DEDICATED
+  // FULL-SCREEN layer appended to <body> when a script opens (same proven
+  // pattern as the preview and the block library), so the side panel can
+  // never constrain its dimensions. It replaces the previous view visually
+  // and returns to it on exit.
   const listView = el('div', { class:'scr-listview' });
-  const workspace = el('div', { class:'scr-workspace' });
-  workspace.style.display = 'none';
-  host.append(listView, workspace);
+  const workspace = el('div', { class:'se-overlay', role:'dialog', 'aria-label':'Visual script editor', hidden:true });
+  let overlayMounted = false;
+  host.append(listView);
+
+  function mountOverlay(){
+    if(overlayMounted) return;
+    document.body.append(workspace);
+    overlayMounted = true;
+  }
+  function unmountOverlay(){
+    if(!overlayMounted) return;
+    workspace.remove();
+    overlayMounted = false;
+  }
+  function onOverlayEsc(e){
+    if(e.key !== 'Escape') return;
+    // yield Escape to higher layers (block library, dialogs, popovers):
+    // only close the editor itself when nothing else is open
+    if(document.querySelector('.blklib, .mo, .pop')) return;
+    e.stopPropagation();
+    exitScript();
+  }
 
   // ================= LIST VIEW =================
   const newListBtn = el('button', { class:'btn sm', type:'button',
@@ -520,19 +544,33 @@ export function mountScriptsSection(host, ctrl){
     selectedBlockId = null;
     syncView();
   }
+  function exitScript(){
+    openId = null;
+    syncView();
+  }
   function syncView(){
     const s = currentScript();
-    listView.style.display = openId ? 'none' : '';
-    workspace.style.display = openId ? '' : 'none';
     if(openId && s){
+      mountOverlay();
+      workspace.hidden = false;
       syncWorkspaceHeader();
       rerenderBlocks();
+      blocksEl.scrollTop = 0; // fresh script view starts at the top
+      document.addEventListener('keydown', onOverlayEsc, true);
+    } else {
+      openId = null;
+      workspace.hidden = true;
+      unmountOverlay();
+      document.removeEventListener('keydown', onOverlayEsc, true);
     }
     renderList();
   }
 
   // ---------- public api ----------
   renderList();
+
+  // close the full-screen editor when the app leaves edit mode or the screen
+  const offMode = ctrl.busE.on('mode:changed', (m) => { if(m.mode !== 'edit' && openId) exitScript(); });
 
   return {
     openScript,
@@ -542,6 +580,10 @@ export function mountScriptsSection(host, ctrl){
       renderList();
       if(openId) rerenderBlocks();
     },
-    destroy(){},
+    destroy(){
+      offMode();
+      unmountOverlay();
+      document.removeEventListener('keydown', onOverlayEsc, true);
+    },
   };
 }

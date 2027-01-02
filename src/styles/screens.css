@@ -354,15 +354,11 @@
 .scr-row .scr-target{color:var(--txt3); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 
 /* ---------- visual script workspace ---------- */
-.se-toolbar{display:flex; align-items:center; gap:6px; padding:8px 10px; flex:none; border-bottom:1px solid var(--line)}
-.se-toolbar .grow{flex:1; min-width:6px}
-.se-toolbar .name-btn{max-width:140px; height:32px}
-.se-cap{padding:6px 12px 2px}
 .se-warn span{font-size:12px; font-weight:600}
 .se-warn.bad{color:var(--txt); border-color:var(--line3); background:var(--bg3)}
-.se-blocks{flex:1; overflow:auto; padding:10px 10px 20px; display:flex; flex-direction:column; gap:10px; min-height:0}
 
-.blk{border:1px solid var(--line2); border-radius:var(--r-md); background:var(--bg2); overflow:hidden}
+
+.blk{border:1px solid var(--line2); border-radius:var(--r-md); background:var(--bg2); min-width:0}
 .blk.err{border-color:var(--white); box-shadow:inset 0 0 0 1px rgba(245,245,247,.35)}
 .blk.sel{outline:1.5px solid rgba(245,245,247,.9); outline-offset:1px}
 .blk-head{display:flex; align-items:center; gap:6px; padding:7px 8px; background:var(--bg3); border-bottom:1px solid var(--line)}
@@ -407,7 +403,32 @@ select.tok-in{flex:0 0 auto; padding-right:22px}
 /* ================= Alpha 0.3.5 fixes & features ================= */
 /* FIX: the scripts views are flex children of .psec — without this the
    workspace could not scroll and its content clipped (real 0.3 bug). */
-.scr-listview,.scr-workspace{flex:1; min-height:0; display:flex; flex-direction:column}
+/* FIX (0.3.6): the script editor was hosted INSIDE the side panel, so it
+   could never fill the screen and its scroll area was constrained. It is
+   now a dedicated full-screen overlay on <body> (z-index above the editor
+   and preview, below the block library 85 / popovers 80 / dialogs 70, so
+   those still stack on top). */
+.scr-listview{flex:1; min-height:0; display:flex; flex-direction:column}
+.se-overlay{
+  position:fixed; top:0; right:0; bottom:0; left:0; z-index:65;
+  display:flex; flex-direction:column; background:var(--bg0);
+  /* stay within the device's safe screen boundaries */
+  padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+          env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.se-overlay[hidden]{display:none}
+.se-toolbar{display:flex; align-items:center; gap:6px; padding:10px 14px; flex:none; flex-wrap:wrap;
+  background:var(--bg1); border-bottom:1px solid var(--line)}
+.se-toolbar .grow{flex:1; min-width:6px}
+.se-toolbar .name-btn{max-width:200px; height:34px}
+/* ONE scroll container: the toolbar never scrolls away, nothing nested clips */
+.se-blocks{
+  flex:1 1 auto; min-height:0; width:100%;
+  overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain;
+  padding:14px 14px 28px; display:flex; flex-direction:column; gap:12px;
+  scrollbar-width:thin;
+}
+.se-cap{padding:8px 14px 0; flex:none}
 
 /* node-type rendering */
 .vp-emptyimg{
