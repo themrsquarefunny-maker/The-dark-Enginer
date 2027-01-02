@@ -8,7 +8,7 @@ import { el, clear } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { toast } from '../../ui/toast.js';
 import { openPopover } from '../../ui/modal.js';
-import { listNodeTypes, NODE_TYPES } from '../../core/project.js';
+import { listNodeTypes, NODE_TYPES, drawOrder } from '../../core/project.js';
 import { mountScriptsSection } from './scripteditor.js';
 import { processImageFile } from './imageimport.js';
 
@@ -19,6 +19,16 @@ const CREATE_FLOWS = {
   control: (ctrl) => ctrl.addNode('control'),
   button: (ctrl) => ctrl.addNode('button'),
 };
+
+function nodeDepth(n, byId){
+  let depth = 0, cur = n, guard = 0;
+  while(cur && cur.parentId && guard < 100){
+    const p = byId.get(cur.parentId);
+    if(!p) break;
+    depth++; cur = p; guard++;
+  }
+  return depth;
+}
 
 export function mountPanel(host, ctrl){
   const project = ctrl.project;
@@ -108,6 +118,14 @@ export function mountPanel(host, ctrl){
       el('button', { class:'btn ghost iconbtn sm', type:'button', title:'Rename', 'aria-label':'Rename node',
         html: icon('pencil', 14),
         onclick: (e) => { e.stopPropagation(); ctrl.renameNodeFlow(n); } }),
+      (NODE_TYPES[n.type] || {}).container
+        ? el('button', { class:'btn ghost iconbtn sm', type:'button', title:'Add child node', 'aria-label':'Add child node',
+            html: icon('plus', 14),
+            onclick: (e) => { e.stopPropagation(); addChildFlow(e.currentTarget, n); } })
+        : null,
+      el('button', { class:'btn ghost iconbtn sm', type:'button', title:'Move under…', 'aria-label':'Move node under another node',
+        html: icon('move', 14),
+        onclick: (e) => { e.stopPropagation(); moveUnderFlow(e.currentTarget, n); } }),
       el('button', { class:'btn ghost iconbtn sm', type:'button', title:'Remove', 'aria-label':'Remove node',
         html: icon('trash', 14),
         onclick: (e) => { e.stopPropagation(); ctrl.removeNodeFlow(n); } })
@@ -115,11 +133,60 @@ export function mountPanel(host, ctrl){
     return r;
   }
 
+  // add a child node inside a container (Control), centered in its area
+  function addChildFlow(anchor, parent){
+    openPopover(anchor, listNodeTypes().map(t => ({
+      label: t.label,
+      icon: t.icon,
+      title: t.description,
+      onClick: () => {
+        ctrl.addNode(t.id, {
+          parentId: parent.id,
+          x: Math.max(0, Math.round((parent.w - ((t.id === 'image') ? 320 : (t.id === 'button') ? 200 : 280)) / 2)),
+          y: Math.max(0, Math.round((parent.h - ((t.id === 'image') ? 180 : (t.id === 'button') ? 48 : 160)) / 2)),
+        });
+      },
+    })), { align:'start' });
+  }
+
+  // reparent: pick a new parent (never the node itself or a descendant)
+  function moveUnderFlow(anchor, n){
+    const isDescendant = (candidate) => {
+      let cur = candidate, guard = 0;
+      while(cur && cur.parentId && guard < 100){
+        if(cur.parentId === n.id) return true;
+        cur = ctrl.nodeById(cur.parentId); guard++;
+      }
+      return false;
+    };
+    const candidates = project.nodes.filter(x => x.id !== n.id && !isDescendant(x));
+    const items = [];
+    if(n.parentId){
+      items.push({ label:'Top level (no parent)', icon:'layout', onClick: () => ctrl.reparentNode(n, null) });
+      items.push({ type:'sep' });
+    }
+    for(const c of candidates){
+      const current = c.id === n.parentId;
+      items.push({
+        label: c.name + ' (' + c.type + ')' + (current ? ' — current' : ''),
+        icon: (NODE_TYPES[c.type] || {}).icon || 'layout',
+        disabled: current,
+        onClick: () => ctrl.reparentNode(n, c.id),
+      });
+    }
+    openPopover(anchor, items, { align:'start' });
+  }
+
   function renderList(){
     clear(listEl);
     rows.clear();
-    for(const n of project.nodes){
+    const byId = new Map(project.nodes.map(n => [n.id, n]));
+    // tree order: parents before children, siblings in draw order;
+    // depth drives the indentation so parent-child structure is visible
+    for(const n of drawOrder(project.nodes)){
+      const depth = nodeDepth(n, byId);
       const r = rowFor(n);
+      r.style.marginLeft = (depth * 16) + 'px';
       rows.set(n.id, r);
       listEl.append(r);
     }
@@ -313,7 +380,14 @@ export function mountPanel(host, ctrl){
         else nameIn.value = n.name;
       } });
     inputs.name = nameIn;
-    const parts = [group('Node', null, el('div', { class:'prop-grid' },
+
+    // parent info (hierarchy context)
+    const parent = n.parentId ? ctrl.nodeById(n.parentId) : null;
+    const parentHint = parent
+      ? ('Child of “' + parent.name + '” (' + parent.type + ') — position is relative to it.')
+      : 'Top-level node — positioned on the project canvas.';
+
+    const parts = [group('Node', parentHint, el('div', { class:'prop-grid' },
       el('div', { class:'field', style:{ gridColumn:'1 / -1' } },
         el('label', { class:'field-label', text:'Name' }), nameIn)))];
 
@@ -327,25 +401,28 @@ export function mountPanel(host, ctrl){
         el('div', { class:'field', style:{ gridColumn:'1 / -1' } },
           el('label', { class:'field-label', text:'Label' }), textIn))));
     }
-    if(n.type === 'control' || n.type === 'button'){
-      parts.push(group('Appearance', null,
-        colorRow('Background', n, 'color'),
-        n.type === 'button' ? colorRow('Text color', n, 'textColor') : null));
+    // Control is a UI container: NO decorative color properties. Only the
+    // interactive Button keeps visual color options.
+    if(n.type === 'button'){
+      parts.push(group('Appearance', null, colorRow('Background', n, 'color'), colorRow('Text color', n, 'textColor')));
     }
 
-    // transform (all types)
-    const xIn = mkNum(n, 'x', 0, Math.max(0, project.canvas.width - n.w));
-    const yIn = mkNum(n, 'y', 0, Math.max(0, project.canvas.height - n.h));
+    // transform — relative to the parent when nested
+    const parent2 = n.parentId ? ctrl.nodeById(n.parentId) : null;
+    const bW = parent2 ? parent2.w : project.canvas.width;
+    const bH = parent2 ? parent2.h : project.canvas.height;
+    const xIn = mkNum(n, 'x', 0, Math.max(0, bW - n.w));
+    const yIn = mkNum(n, 'y', 0, Math.max(0, bH - n.h));
     const rotIn = mkNum(n, 'rot', -360, 360, 1);
     inputs.x = xIn; inputs.y = yIn; inputs.rot = rotIn;
-    parts.push(group('Transform', null, el('div', { class:'prop-grid' },
+    parts.push(group('Transform', parent2 ? 'Relative to the parent’s layout area.' : null, el('div', { class:'prop-grid' },
       numField('Position X', xIn), numField('Position Y', yIn),
       numField('Rotation °', rotIn, 'Degrees; positive = clockwise'))));
 
     // size — scale applies to Image nodes (content multiplier);
     // Control/Button render from w/h, so scale would be misleading: hidden.
-    const wIn = mkNum(n, 'w', 16, project.canvas.width);
-    const hIn = mkNum(n, 'h', 16, project.canvas.height);
+    const wIn = mkNum(n, 'w', Math.max(16, n.minW || 0), Math.max(16, bW));
+    const hIn = mkNum(n, 'h', Math.max(16, n.minH || 0), Math.max(16, bH));
     inputs.w = wIn; inputs.h = hIn;
     const sizeKids = [numField('Width', wIn), numField('Height', hIn)];
     if(n.type === 'image'){
@@ -354,7 +431,28 @@ export function mountPanel(host, ctrl){
       inputs.sx = sxIn; inputs.sy = syIn;
       sizeKids.push(numField('Scale X', sxIn, 'Content multiplier (1 = original)'), numField('Scale Y', syIn));
     }
+    if((NODE_TYPES[n.type] || {}).container){
+      // raising a minimum size also grows the current size to satisfy it and
+      // updates the W/H inputs' floor live (single source of truth: the node)
+      const applyMin = (key, sizeKey, sizeIn, v) => {
+        const patch = { [key]: v };
+        const max = Number(sizeIn.max) || 4096;
+        if(n[sizeKey] < v) patch[sizeKey] = Math.min(v, max);
+        ctrl.commitProps(n, patch);
+        sizeIn.min = String(Math.max(16, v));
+        if(document.activeElement !== sizeIn) sizeIn.value = n[sizeKey];
+      };
+      const minWIn = mkNum(n, 'minW', 0, 4096, 0, (v) => applyMin('minW', 'w', wIn, v));
+      const minHIn = mkNum(n, 'minH', 0, 4096, 0, (v) => applyMin('minH', 'h', hIn, v));
+      inputs.minW = minWIn; inputs.minH = minHIn;
+      sizeKids.push(numField('Min width', minWIn), numField('Min height', minHIn));
+    }
     parts.push(group('Size', null, el('div', { class:'prop-grid' }, ...sizeKids)));
+
+    // container behavior (Control): stated honestly — free placement
+    if((NODE_TYPES[n.type] || {}).container){
+      parts.push(group('Container', 'Layout behavior: free placement. Children keep their own position relative to this node and follow it when it moves.', el('div', { class:'hint', style:{ padding:'0 2px' }, text:'Child UI nodes are added from the node’s row in the Nodes section. Anchors and offset layouts are not part of this alpha.' })));
+    }
 
     parts.push(scriptSection(n));
     parts.push(el('div', { class:'insp-hint', text:'Values apply on Enter or blur. Editing tools live above the viewport.' }));
@@ -385,6 +483,13 @@ export function mountPanel(host, ctrl){
       renderList();
       renderInspector();
     } else if(d.kind === 'update'){
+      // a parentId patch changes the tree shape (indent/rows) — rebuild the list
+      if(d.patch && ('parentId' in d.patch)){
+        renderList();
+        syncSelectionNodes();
+        renderInspector();
+        return;
+      }
       const r = rows.get(d.id);
       const n = ctrl.nodeById(d.id);
       if(r && n) r.querySelector('.n-name').textContent = n.name;

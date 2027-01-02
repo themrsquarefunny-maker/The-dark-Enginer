@@ -197,7 +197,7 @@
 .np-row .n-ic{color:var(--txt3); flex:none; display:flex}
 .np-row.sel .n-ic{color:var(--txt)}
 .np-row .n-name{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13.5px}
-.np-row .n-act{display:none; gap:2px}
+.np-row .n-act{display:none; gap:1px}
 .np-row.sel .n-act{display:flex}
 .np-empty{
   flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
@@ -437,7 +437,11 @@ select.tok-in{flex:0 0 auto; padding-right:22px}
   font-size:12px; background:rgba(255,255,255,.02);
   border:1px dashed var(--line3);
 }
-.vp-ctrl{width:100%; height:100%; border:1px solid var(--line3); border-radius:8px}
+.vp-ctrl{width:100%; height:100%}
+/* Control = UI container: invisible in the running project. The dashed
+   boundary below is an EDITOR-ONLY selection guide (.sel exists only in
+   the editing viewport, never in the preview/player). */
+.vp-node.t-control.sel{outline-style:dashed; outline-width:1.5px}
 .vp-btn{
   width:100%; height:100%; display:flex; align-items:center; justify-content:center;
   border-radius:10px; font-size:14px; font-weight:640; letter-spacing:.01em;

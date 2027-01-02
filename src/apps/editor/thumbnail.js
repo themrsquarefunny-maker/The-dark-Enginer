@@ -1,6 +1,10 @@
 // apps/editor/thumbnail.js — project card thumbnails rendered on save.
 // Renders the scene into a small offscreen canvas (cheap, only on save).
-// Type-aware: Image (with rotation/scale), Control and Button nodes.
+// Type-aware: Image (with rotation/scale) and Button; Control containers
+// are invisible in output — but their children still draw at absolute
+// (hierarchy-resolved) positions.
+import { nodeAbsOffset, drawOrder } from '../../core/project.js';
+
 export function renderThumbnail(project, width = 320){
   return new Promise((resolve) => {
     const scale = width / project.canvas.width;
@@ -13,7 +17,8 @@ export function renderThumbnail(project, width = 320){
     g.fillStyle = project.canvas.background;
     g.fillRect(0, 0, W, H);
 
-    const drawList = project.nodes.filter(n => n.type === 'image' ? !!n.src : true);
+    const byId = new Map(project.nodes.map(n => [n.id, n]));
+    const drawList = drawOrder(project.nodes).filter(n => n.type === 'control' ? false : (n.type === 'image' ? !!n.src : true));
     if(!drawList.length){
       finish();
       return;
@@ -40,8 +45,11 @@ export function renderThumbnail(project, width = 320){
     function drawNode(n, im){
       const sx = n.sx == null ? 1 : n.sx;
       const sy = n.sy == null ? 1 : n.sy;
+      const off = nodeAbsOffset(n, byId);
+      const cx = (off.ax + n.x + n.w / 2) * scale;
+      const cy = (off.ay + n.y + n.h / 2) * scale;
       g.save();
-      g.translate((n.x + n.w / 2) * scale, (n.y + n.h / 2) * scale);
+      g.translate(cx, cy);
       g.rotate(((n.rot || 0) * Math.PI) / 180);
       const w = n.w * sx * scale, h = n.h * sy * scale;
       if(n.type === 'image' && im){

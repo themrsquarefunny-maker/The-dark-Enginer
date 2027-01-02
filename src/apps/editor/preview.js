@@ -9,6 +9,7 @@ import { icon } from '../../ui/icons.js';
 import { toast } from '../../ui/toast.js';
 import { openModal } from '../../ui/modal.js';
 import { buildNodeEl } from './viewport.js';
+import { nodeAbsOffset, drawOrder } from '../../core/project.js';
 
 export function mountPreview(host, ctrl){
   const project = ctrl.project;
@@ -156,7 +157,12 @@ export function mountPreview(host, ctrl){
   // ---------- rendering (project resolution preserved) ----------
   function renderAll(){
     clear(cnv);
-    for(const n of project.nodes) cnv.append(buildNodeEl(n));
+    const byId = new Map(project.nodes.map(n => [n.id, n]));
+    // draw order: parents before children; children positioned relative to
+    // their parent (Control containers render invisible — nodeContentEl)
+    for(const n of drawOrder(project.nodes)){
+      cnv.append(buildNodeEl(n, { offset: nodeAbsOffset(n, byId) }));
+    }
     applyDisplay();
   }
   function applyDisplay(){

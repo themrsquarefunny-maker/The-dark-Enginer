@@ -24,8 +24,9 @@ export const NODE_TYPES = {
     id:'control',
     label:'Control',
     icon:'layout',
-    description:'Basic UI container node. Prepared for future interface elements and child nodes.',
-    defaults(){ return { w:280, h:160, color:'#1a1a1e' }; },
+    description:'UI layout and container node. Organizes and contains child UI nodes; invisible in the running project.',
+    defaults(){ return { w:280, h:160 }; },
+    container:true,
   },
   button: {
     id:'button',
@@ -62,6 +63,11 @@ export function createNode(type, opts = {}){
     y: clampInt(opts.y == null ? 0 : opts.y, 0, 8192, 0),
     w: clampInt(opts.w == null ? d.w : opts.w, 8, 4096, d.w),
     h: clampInt(opts.h == null ? d.h : opts.h, 8, 4096, d.h),
+    // UI container support: children are positioned relative to their parent
+    parentId: (typeof opts.parentId === 'string' && opts.parentId) ? opts.parentId.slice(0, 40) : null,
+    // minimum size (Control): the editor never lets the node shrink below it
+    minW: clampInt(opts.minW == null ? (d.minW || 0) : opts.minW, 0, 4096, d.minW || 0),
+    minH: clampInt(opts.minH == null ? (d.minH || 0) : opts.minH, 0, 4096, d.minH || 0),
     rot: clampRot(opts.rot),
     sx: clampNum(opts.sx == null ? 1 : opts.sx, 0.05, 20, 1, 2),
     sy: clampNum(opts.sy == null ? 1 : opts.sy, 0.05, 20, 1, 2),
@@ -121,6 +127,7 @@ export function normalizeProject(raw){
   const nodes = Array.isArray(p.nodes)
     ? p.nodes.filter(n => n && NODE_TYPES[n.type]).map(n => createNode(n.type, n))
     : [];
+  validateParents(nodes);
   return {
     id: String(p.id || uid('prj')),
     name: String(p.name || 'Untitled Project').trim().slice(0,60) || 'Untitled Project',
@@ -136,4 +143,59 @@ export function normalizeProject(raw){
   };
 }
 
+// children must reference existing, non-self, acyclic parents
+function validateParents(nodes){
+  const byId = new Map(nodes.map(n => [n.id, n]));
+  for(const n of nodes){
+    if(n.parentId && (n.parentId === n.id || !byId.has(n.parentId))) n.parentId = null;
+  }
+  for(const n of nodes){
+    const seen = new Set();
+    let cur = n;
+    while(cur && cur.parentId){
+      if(seen.has(cur.id)){ cur.parentId = null; break; } // break cycles
+      seen.add(cur.id);
+      cur = byId.get(cur.parentId);
+    }
+  }
+}
+
 export function cloneNodes(nodes){ return JSON.parse(JSON.stringify(nodes)); }
+
+// ---------- hierarchy helpers ----------
+// Children are positioned relative to their parent; these helpers walk the
+// parent chain (cycle-safe) and derive draw order (parents before children).
+
+export function nodeAbsOffset(n, byId){
+  let ax = 0, ay = 0, cur = n, guard = 0;
+  while(cur && cur.parentId && guard < 100){
+    const p = byId.get(cur.parentId);
+    if(!p) break;
+    ax += p.x; ay += p.y;
+    cur = p; guard++;
+  }
+  return { ax, ay };
+}
+
+export function drawOrder(nodes){
+  const childrenOf = new Map();
+  for(const n of nodes){
+    const k = n.parentId || null;
+    if(!childrenOf.has(k)) childrenOf.set(k, []);
+    childrenOf.get(k).push(n);
+  }
+  const out = [];
+  const visit = (parentId, depth) => {
+    if(depth > 100) return;
+    for(const n of (childrenOf.get(parentId) || [])){
+      out.push(n);
+      visit(n.id, depth + 1);
+    }
+  };
+  visit(null, 0);
+  // safety: include any nodes missed by pruned cycles
+  for(const n of nodes) if(out.indexOf(n) < 0) out.push(n);
+  return out;
+}
+
+export { validateParents };
