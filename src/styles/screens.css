@@ -310,3 +310,198 @@
   .card-thumb{height:auto; aspect-ratio:16/9}
   .card-thumb-ph{height:auto; aspect-ratio:16/9}
 }
+
+/* ================= Alpha 0.3 — three-section panel ================= */
+.pnav{
+  display:flex; gap:4px; padding:8px 8px 6px; flex:none;
+  border-bottom:1px solid var(--line); background:var(--bg1);
+}
+.pnav-btn{
+  flex:1; display:flex; align-items:center; justify-content:center; gap:6px;
+  height:34px; padding:0 6px; border:1px solid transparent; border-radius:var(--r-sm);
+  background:transparent; color:var(--txt3);
+  font:inherit; font-size:11.5px; font-weight:640; letter-spacing:.08em; text-transform:uppercase;
+  cursor:pointer; transition:background-color var(--tr), color var(--tr), border-color var(--tr);
+}
+.pnav-btn:hover{color:var(--txt); background:var(--bg2)}
+.pnav-btn.on{background:var(--bg3); border-color:var(--line2); color:var(--txt); box-shadow:inset 2px 0 0 var(--white)}
+.pnav-btn span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.psec{flex:1; min-height:0; display:flex; flex-direction:column}
+.psec[hidden]{display:none}
+.np-listwrap{flex:1; min-height:0; display:flex; flex-direction:column; position:relative}
+.np-empty{
+  flex:1; min-height:120px; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:8px; text-align:center; color:var(--txt3); padding:20px;
+}
+
+/* ---------- properties (grouped inspector) ---------- */
+.props-body{flex:1; overflow:auto; padding:10px 12px 16px; display:flex; flex-direction:column; gap:12px; min-height:0}
+.prop-group{border:1px solid var(--line); border-radius:var(--r-md); background:var(--bg1); padding:10px 10px 12px}
+.prop-group-title{font-size:10.5px; font-weight:660; letter-spacing:.14em; text-transform:uppercase; color:var(--txt3); margin:0 0 8px 2px}
+.prop-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+
+/* ---------- scripts list ---------- */
+.scr-row{
+  display:flex; align-items:center; gap:8px; min-height:44px; padding:4px 8px; flex:none;
+  border-radius:6px; border:1px solid transparent; color:var(--txt2); cursor:pointer;
+  transition:background-color var(--tr), color var(--tr), border-color var(--tr);
+}
+.scr-row:hover{background:var(--bg2); color:var(--txt)}
+.scr-row.sel{background:var(--bg3); border-color:var(--line2); color:var(--txt); box-shadow:inset 2px 0 0 var(--white)}
+.scr-row .n-ic{color:var(--txt3); flex:none; display:flex}
+.scr-row .scr-main{flex:1; min-width:0; display:flex; flex-direction:column}
+.scr-row .n-name{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13.5px}
+.scr-row .scr-target{color:var(--txt3); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+
+/* ---------- visual script workspace ---------- */
+.se-warn span{font-size:12px; font-weight:600}
+.se-warn.bad{color:var(--txt); border-color:var(--line3); background:var(--bg3)}
+
+
+.blk{border:1px solid var(--line2); border-radius:var(--r-md); background:var(--bg2); min-width:0}
+.blk.err{border-color:var(--white); box-shadow:inset 0 0 0 1px rgba(245,245,247,.35)}
+.blk.sel{outline:1.5px solid rgba(245,245,247,.9); outline-offset:1px}
+.blk-head{display:flex; align-items:center; gap:6px; padding:7px 8px; background:var(--bg3); border-bottom:1px solid var(--line)}
+.blk-badge{
+  flex:none; font-size:9px; font-weight:700; letter-spacing:.12em; padding:2px 6px;
+  border:1px solid var(--line3); border-radius:4px; color:var(--txt2);
+}
+.blk-badge.content{color:var(--txt3)}
+.blk-decl{flex:1; min-width:0; display:flex; align-items:center; gap:2px; flex-wrap:wrap; padding:2px; border-radius:4px}
+.blk-decl.clickable{cursor:pointer}
+.blk-decl.clickable:hover{background:var(--bg4)}
+.tok{font-family:var(--mono); font-size:12.5px; color:var(--txt); white-space:nowrap}
+.tok.strong{font-weight:640}
+.tok-in{
+  height:26px; padding:0 6px; font-size:12.5px; font-family:var(--mono);
+  min-width:0; flex:1 1 60px; background:var(--bg1); border-radius:5px;
+}
+select.tok-in{flex:0 0 auto; padding-right:22px}
+.blk-lock{color:var(--txt3); display:flex; padding:0 4px}
+.blk-err{color:var(--txt); font-size:11.5px; padding:0 10px 8px; display:none}
+.blk.err .blk-err{display:block}
+.blk-err:empty{display:none}
+.blk-children{
+  margin:8px; padding:8px; display:flex; flex-direction:column; gap:8px;
+  border:1px dashed var(--line3); border-radius:var(--r-sm); background:var(--bg1);
+}
+.blk-children-label{font-size:10px; font-weight:640; letter-spacing:.12em; text-transform:uppercase; color:var(--txt3)}
+.blk-children .blk{background:var(--bg2)}
+.blk-empty-hint{color:var(--txt3); font-size:12px; text-align:center; padding:6px 0}
+.blk-add{align-self:flex-start}
+
+/* popover labels + disabled items */
+.pop-label{padding:6px 10px 4px; font-size:10px; font-weight:660; letter-spacing:.14em; text-transform:uppercase; color:var(--txt3)}
+.pop-item.disabled{opacity:.4; cursor:default}
+.pop-item.disabled:hover{background:transparent; color:var(--txt3)}
+
+@media(max-width:880px){
+  .pnav-btn span{display:none}
+  .pnav-btn{justify-content:center}
+}
+
+/* ================= Alpha 0.3.5 fixes & features ================= */
+/* FIX: the scripts views are flex children of .psec — without this the
+   workspace could not scroll and its content clipped (real 0.3 bug). */
+/* FIX (0.3.6): the script editor was hosted INSIDE the side panel, so it
+   could never fill the screen and its scroll area was constrained. It is
+   now a dedicated full-screen overlay on <body> (z-index above the editor
+   and preview, below the block library 85 / popovers 80 / dialogs 70, so
+   those still stack on top). */
+.scr-listview{flex:1; min-height:0; display:flex; flex-direction:column}
+.se-overlay{
+  position:fixed; top:0; right:0; bottom:0; left:0; z-index:65;
+  display:flex; flex-direction:column; background:var(--bg0);
+  /* stay within the device's safe screen boundaries */
+  padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+          env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.se-overlay[hidden]{display:none}
+.se-toolbar{display:flex; align-items:center; gap:6px; padding:10px 14px; flex:none; flex-wrap:wrap;
+  background:var(--bg1); border-bottom:1px solid var(--line)}
+.se-toolbar .grow{flex:1; min-width:6px}
+.se-toolbar .name-btn{max-width:200px; height:34px}
+/* ONE scroll container: the toolbar never scrolls away, nothing nested clips */
+.se-blocks{
+  flex:1 1 auto; min-height:0; width:100%;
+  overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain;
+  padding:14px 14px 28px; display:flex; flex-direction:column; gap:12px;
+  scrollbar-width:thin;
+}
+.se-cap{padding:8px 14px 0; flex:none}
+
+/* node-type rendering */
+.vp-emptyimg{
+  width:100%; height:100%; display:flex; flex-direction:column; gap:6px;
+  align-items:center; justify-content:center; color:var(--txt3);
+  font-size:12px; background:rgba(255,255,255,.02);
+  border:1px dashed var(--line3);
+}
+.vp-ctrl{width:100%; height:100%; border:1px solid var(--line3); border-radius:8px}
+.vp-btn{
+  width:100%; height:100%; display:flex; align-items:center; justify-content:center;
+  border-radius:10px; font-size:14px; font-weight:640; letter-spacing:.01em;
+  border:1px solid rgba(0,0,0,.25); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+
+/* properties: image section + scripts section */
+.prop-img{display:flex; flex-direction:column; gap:8px}
+.prop-img-thumb{width:100%; max-height:110px; object-fit:contain; background:var(--bg0); border:1px solid var(--line2); border-radius:var(--r-sm)}
+.prop-img-empty{
+  display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center;
+  padding:12px 8px; border:1px dashed var(--line3); border-radius:var(--r-sm); color:var(--txt2);
+}
+.prop-img-actions{display:flex; gap:8px; flex-wrap:wrap}
+.prop-scripts{display:flex; flex-direction:column; gap:8px}
+.prop-scripts .scr-row{background:var(--bg0); border-color:var(--line)}
+.prop-script-actions{display:flex; gap:8px; flex-wrap:wrap}
+
+/* extend note + library previews inside blocks */
+.blk-note{padding:0 10px 8px; color:var(--txt3); font-size:11.5px}
+.blk-mini{
+  display:inline-flex; align-items:center; height:30px; padding:0 10px;
+  background:var(--bg1); border:1px solid var(--line2); border-radius:6px;
+  font-family:var(--mono); font-size:11.5px; color:var(--txt2); max-width:100%;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+
+/* full-screen block library */
+.blklib{
+  position:fixed; top:0; right:0; bottom:0; left:0; z-index:85;
+  display:flex; flex-direction:column; background:var(--bg0);
+  animation:blIn .16s ease both;
+}
+@keyframes blIn{from{opacity:0}to{opacity:1}}
+.bl-head{
+  display:flex; align-items:center; gap:12px; padding:12px 18px; flex:none;
+  border-bottom:1px solid var(--line); background:var(--bg1);
+}
+.bl-title-wrap{flex:1; min-width:0}
+.bl-title{font-size:17px; font-weight:660}
+.bl-head .input{width:min(240px, 38vw); flex:none}
+.bl-body{flex:1; overflow:auto; padding:18px; display:flex; flex-direction:column; gap:18px}
+.bl-cat{display:flex; flex-direction:column; gap:10px; max-width:1100px; width:100%; margin:0 auto}
+.bl-cat-head{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap}
+.bl-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:12px}
+.bl-card{
+  display:flex; align-items:center; gap:12px; padding:12px; text-align:left;
+  background:var(--bg1); border:1px solid var(--line); border-radius:var(--r-md);
+  color:var(--txt); font:inherit; cursor:pointer;
+  transition:border-color var(--tr), background-color var(--tr);
+}
+.bl-card:hover{border-color:var(--line3); background:var(--bg2)}
+.bl-card.disabled{opacity:.55; cursor:default}
+.bl-card.disabled:hover{background:var(--bg1); border-color:var(--line)}
+.bl-preview{flex:none; max-width:46%; overflow:hidden}
+.bl-main{flex:1; min-width:0; display:flex; flex-direction:column; gap:3px}
+.bl-name{font-weight:600; font-size:13.5px; font-family:var(--mono)}
+.bl-desc{color:var(--txt3); font-size:12px; line-height:1.45}
+.bl-state{flex:none; display:flex}
+.bl-add{color:var(--txt2); display:flex}
+.bl-unavail{color:var(--txt3); display:flex}
+@media(max-width:700px){
+  .bl-grid{grid-template-columns:1fr}
+  .bl-head{flex-wrap:wrap}
+  .bl-head .input{width:100%}
+  .bl-body{padding:12px}
+}
