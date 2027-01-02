@@ -7,13 +7,16 @@
 import { el, clear, clamp } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { loadSettings } from '../../core/settings.js';
+import { nodeAbsOffset, drawOrder } from '../../core/project.js';
 
 const TOOL_LIST = ['pan', 'select', 'move', 'scale', 'rotate'];
 
-export function applyNodeStyle(elm, n){
+// off = absolute offset of the node's parent chain (children are relative to it)
+export function applyNodeStyle(elm, n, off){
+  const o = off || { ax:0, ay:0 };
   const sx = n.sx == null ? 1 : n.sx;
   const sy = n.sy == null ? 1 : n.sy;
-  elm.style.transform = 'translate(' + n.x + 'px, ' + n.y + 'px) rotate(' + (n.rot || 0) + 'deg) scale(' + sx + ',' + sy + ')';
+  elm.style.transform = 'translate(' + (o.ax + n.x) + 'px, ' + (o.ay + n.y) + 'px) rotate(' + (n.rot || 0) + 'deg) scale(' + sx + ',' + sy + ')';
   // handle counter-scaling (keeps handles constant-size under node scale)
   elm.style.setProperty('--nsx', sx);
   elm.style.setProperty('--nsy', sy);
@@ -30,7 +33,9 @@ export function nodeContentEl(n){
       el('span', { text:'No image assigned' }));
   }
   if(n.type === 'control'){
-    return el('div', { class:'vp-ctrl', style:{ background: n.color || 'transparent' } });
+    // UI container: invisible in the running project. No rectangle, no
+    // background — editor selection guides are added via the .sel class.
+    return el('div', { class:'vp-ctrl' });
   }
   if(n.type === 'button'){
     return el('div', { class:'vp-btn', style:{ background: n.color || '#f2f2f4', color: n.textColor || '#0b0b0d' }, text: n.text || 'Button' });
@@ -38,9 +43,9 @@ export function nodeContentEl(n){
   return el('div', { class:'vp-emptyimg' }, el('span', { text: n.name }));
 }
 
-export function buildNodeEl(node, { interactive = false, onPointerDown, onHandleDown, onRotateDown } = {}){
-  const d = el('div', { class:'vp-node', dataset:{ id: node.id } });
-  applyNodeStyle(d, node);
+export function buildNodeEl(node, { interactive = false, onPointerDown, onHandleDown, onRotateDown, offset } = {}){
+  const d = el('div', { class:'vp-node t-' + node.type, dataset:{ id: node.id } });
+  applyNodeStyle(d, node, offset);
   d.append(nodeContentEl(node));
   if(interactive){
     d.addEventListener('pointerdown', (e) => onPointerDown(e, node, d));
@@ -131,18 +136,42 @@ export function mountViewport(host, ctrl){
     for(const [id, e] of els) e.classList.toggle('sel', id === sel);
   }
   function updateEmpty(){ emptyEl.style.display = project.nodes.length ? 'none' : 'flex'; }
+  function byIdMap(){ return new Map(project.nodes.map(n => [n.id, n])); }
   function makeEl(node){
     return buildNodeEl(node, {
       interactive:true,
       onPointerDown: onNodeDown,
       onHandleDown: onHandleDown,
       onRotateDown: onRotateDown,
+      offset: nodeAbsOffset(node, byIdMap()),
     });
+  }
+  // re-append elements in draw order (parents before children, siblings in
+  // array order) so nested nodes always stack above their parents
+  function syncOrder(){
+    for(const n of drawOrder(project.nodes)){
+      const e = els.get(n.id);
+      if(e) cnv.append(e);
+    }
+  }
+  // recompute styles for a node's whole subtree (parent moved/resized)
+  function restyleSubtree(node){
+    const map = byIdMap();
+    const walk = (parent, depth) => {
+      if(depth > 100) return;
+      for(const c of project.nodes){
+        if(c.parentId !== parent.id) continue;
+        const ce = els.get(c.id);
+        if(ce) applyNodeStyle(ce, c, nodeAbsOffset(c, map));
+        walk(c, depth + 1);
+      }
+    };
+    walk(node, 0);
   }
   function renderAll(){
     for(const e of els.values()) e.remove();
     els.clear();
-    for(const n of project.nodes){
+    for(const n of drawOrder(project.nodes)){
       const e = makeEl(n);
       els.set(n.id, e);
       cnv.append(e);
@@ -210,10 +239,14 @@ export function mountViewport(host, ctrl){
     ctrl.select(node.id);
     if(tool === 'move'){
       const orig = { x: node.x, y: node.y };
+      // children are contained by their parent's layout area (never disconnect)
+      const p = node.parentId ? byIdMap().get(node.parentId) : null;
+      const bW = p ? p.w : cw;
+      const bH = p ? p.h : ch;
       track(stage, e,
         (dx, dy) => ({ node, patch: {
-          x: clamp(Math.round(orig.x + dx / s), 0, Math.max(0, cw - node.w)),
-          y: clamp(Math.round(orig.y + dy / s), 0, Math.max(0, ch - node.h)),
+          x: clamp(Math.round(orig.x + dx / s), 0, Math.max(0, bW - node.w)),
+          y: clamp(Math.round(orig.y + dy / s), 0, Math.max(0, bH - node.h)),
         } }),
         { node, patch: orig }, 'Move node');
     }
@@ -224,23 +257,29 @@ export function mountViewport(host, ctrl){
     if(ctrl.mode() !== 'edit' || ctrl.tool() !== 'scale') return;
     e.preventDefault();
     const orig = { x: node.x, y: node.y, w: node.w, h: node.h };
+    // children resize within their parent's layout area
+    const p = node.parentId ? byIdMap().get(node.parentId) : null;
+    const bW = p ? p.w : cw;
+    const bH = p ? p.h : ch;
+    const minW = Math.max(16, node.minW || 0);
+    const minH = Math.max(16, node.minH || 0);
     const dirX = corner.indexOf('l') >= 0 ? -1 : 1;
     const dirY = corner.indexOf('t') >= 0 ? -1 : 1;
     const ax = dirX < 0 ? orig.x + orig.w : orig.x;  // anchor (opposite corner)
     const ay = dirY < 0 ? orig.y + orig.h : orig.y;
     track(stage, e,
       (dx, dy) => {
-        let w = clamp(orig.w + (dx / s) * dirX, 16, dirX > 0 ? cw - ax : ax);
-        let h = clamp(orig.h + (dy / s) * dirY, 16, dirY > 0 ? ch - ay : ay);
+        let w = clamp(orig.w + (dx / s) * dirX, minW, dirX > 0 ? bW - ax : ax);
+        let h = clamp(orig.h + (dy / s) * dirY, minH, dirY > 0 ? bH - ay : ay);
         if(ctrl.toolOptions().keepRatio){
           // dominant axis drives the ratio so the gesture feels predictable
           let f = Math.abs(dx) >= Math.abs(dy) ? w / orig.w : h / orig.h;
           if(!Number.isFinite(f) || f <= 0) f = 1;
           w = orig.w * f; h = orig.h * f;
-          const maxW = dirX > 0 ? cw - ax : ax;
-          const maxH = dirY > 0 ? ch - ay : ay;
-          if(w > maxW || w < 16) w = clamp(w, 16, maxW), h = w / orig.w * orig.h;
-          if(h > maxH || h < 16) h = clamp(h, 16, maxH), w = h / orig.h * orig.w;
+          const maxW = dirX > 0 ? bW - ax : ax;
+          const maxH = dirY > 0 ? bH - ay : ay;
+          if(w > maxW || w < minW) w = clamp(w, minW, maxW), h = w / orig.w * orig.h;
+          if(h > maxH || h < minH) h = clamp(h, minH, maxH), w = h / orig.h * orig.w;
         }
         w = Math.round(w); h = Math.round(h);
         return { node, patch: {
@@ -388,23 +427,31 @@ export function mountViewport(host, ctrl){
       const e2 = makeEl(d.node);
       els.set(d.node.id, e2);
       cnv.append(e2);
+      syncOrder();
       syncSelection();
       updateEmpty();
     } else if(d.kind === 'remove'){
       const e2 = els.get(d.id);
       if(e2){ e2.remove(); els.delete(d.id); }
+      syncOrder();
       updateEmpty();
     } else if(d.kind === 'update'){
       const e2 = els.get(d.id);
       const n = ctrl.nodeById(d.id);
       if(e2 && n){
-        applyNodeStyle(e2, n);
+        applyNodeStyle(e2, n, nodeAbsOffset(n, byIdMap()));
         // content-affecting properties (image src, button text/colors) must
         // refresh the element's content, not just its transform
         const CONTENT_KEYS = ['src', 'text', 'color', 'textColor'];
         if(d.patch && Object.keys(d.patch).some(k => CONTENT_KEYS.indexOf(k) >= 0)){
           if(e2.firstChild) e2.removeChild(e2.firstChild);
           e2.insertBefore(nodeContentEl(n), e2.firstChild);
+        }
+        // hierarchy changes: re-order; position/size changes: keep the whole
+        // subtree glued to its parent (children never disconnect)
+        if(d.patch && Object.keys(d.patch).indexOf('parentId') >= 0) syncOrder();
+        if(d.patch && ['x', 'y', 'w', 'h', 'rot', 'sx', 'sy', 'parentId'].some(k => Object.keys(d.patch).indexOf(k) >= 0)){
+          restyleSubtree(n);
         }
       }
     } else if(d.kind === 'canvas'){

@@ -6,7 +6,7 @@ import { EventBus } from '../../core/events.js';
 import { History } from '../../core/history.js';
 import { loadProject, saveProject, touchOpened } from '../../core/storage.js';
 import { loadSettings } from '../../core/settings.js';
-import { createNode } from '../../core/project.js';
+import { createNode, nodeAbsOffset } from '../../core/project.js';
 import { navigate } from '../router.js';
 import { toast } from '../../ui/toast.js';
 import { openModal, confirmDialog, promptDialog } from '../../ui/modal.js';
@@ -68,10 +68,24 @@ export function mount(root, { id, play = false } = {}){
     const i = project.nodes.findIndex(n => n.id === nid);
     if(i < 0) return null;
     const [node] = project.nodes.splice(i, 1);
+    // reattach children one level up, preserving their absolute position so
+    // they never disconnect when a parent is deleted
+    const gp = node.parentId ? project.nodes.find(x => x.id === node.parentId) : null;
+    const dx = node.x - (gp ? gp.x : 0);
+    const dy = node.y - (gp ? gp.y : 0);
+    const fixups = [];
+    for(const c of project.nodes){
+      if(c.parentId === nid){
+        fixups.push({ id: c.id, dx, dy });
+        c.x += dx; c.y += dy;
+        c.parentId = node.parentId || null;
+        busE.emit('np:changed', { kind:'update', id: c.id, patch: { x:c.x, y:c.y, parentId:c.parentId } });
+      }
+    }
     if(state.selectedId === nid) select(null);
     busE.emit('np:changed', { kind:'remove', id: nid });
     markDirty();
-    return { node, index: i };
+    return { node, index: i, fixups };
   }
   function patchNodeRaw(node, patch){
     Object.assign(node, patch);
@@ -115,8 +129,8 @@ export function mount(root, { id, play = false } = {}){
     addNode(type, opts = {}){
       const node = createNode(type, {
         ...opts,
-        x: Math.round(project.canvas.width / 2 - (opts.w || 200) / 2),
-        y: Math.round(project.canvas.height / 2 - (opts.h || 100) / 2),
+        x: opts.x != null ? opts.x : Math.round(project.canvas.width / 2 - (opts.w || 200) / 2),
+        y: opts.y != null ? opts.y : Math.round(project.canvas.height / 2 - (opts.h || 100) / 2),
       });
       addNodeRaw(node, project.nodes.length);
       select(node.id);
@@ -127,6 +141,37 @@ export function mount(root, { id, play = false } = {}){
         redo: () => addNodeRaw(node, idx),
       });
       return node;
+    },
+    // move a node under another parent (or to top level with null)
+    reparentNode(node, newParentId){
+      newParentId = newParentId || null;
+      if(newParentId === node.id) return;
+      if(newParentId){
+        // forbid cycles: the new parent must not be the node itself or a descendant
+        let cur = ctrl.nodeById(newParentId), guard = 0;
+        while(cur && cur.parentId && guard < 100){
+          if(cur.parentId === node.id){ toast('Cannot place a node inside its own child.', { kind:'warn' }); return; }
+          cur = ctrl.nodeById(cur.parentId); guard++;
+        }
+      }
+      const prev = node.parentId || null;
+      if(newParentId === prev) return;
+      // keep the node visually in place: re-express x/y relative to the new
+      // parent so its absolute position does not jump ("Move under" relocates
+      // it in the hierarchy, not on the canvas)
+      const byId = new Map(project.nodes.map(n => [n.id, n]));
+      const oldOff = nodeAbsOffset(node, byId); // ancestors only
+      const np = newParentId ? byId.get(newParentId) : null;
+      const npOff = np ? nodeAbsOffset(np, byId) : { ax:0, ay:0 };
+      const newX = (node.x + oldOff.ax) - (np ? np.x + npOff.ax : 0);
+      const newY = (node.y + oldOff.ay) - (np ? np.y + npOff.ay : 0);
+      const prevX = node.x, prevY = node.y;
+      patchNodeRaw(node, { parentId: newParentId, x: Math.round(newX), y: Math.round(newY) });
+      commit({
+        label:'Reparent node',
+        undo: () => patchNodeRaw(node, { parentId: prev, x: prevX, y: prevY }),
+        redo: () => patchNodeRaw(node, { parentId: newParentId, x: Math.round(newX), y: Math.round(newY) }),
+      });
     },
     removeNodeFlow(node){
       confirmDialog({
@@ -146,7 +191,16 @@ export function mount(root, { id, play = false } = {}){
       if(touched) busE.emit('scripts:changed', {});
       commit({
         label:'Delete node',
-        undo: () => addNodeRaw(r.node, r.index),
+        undo: () => {
+          addNodeRaw(r.node, r.index);
+          for(const f of r.fixups){
+            const c = ctrl.nodeById(f.id);
+            if(!c) continue;
+            c.x -= f.dx; c.y -= f.dy;
+            c.parentId = nid;
+            busE.emit('np:changed', { kind:'update', id: c.id, patch: { x:c.x, y:c.y, parentId:c.parentId } });
+          }
+        },
         redo: () => removeNodeRaw(nid),
       });
     },

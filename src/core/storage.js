@@ -102,6 +102,10 @@ export function duplicateProject(id){
     idMap.set(n.id, newId);
     return { ...n, id: newId };
   });
+  // remap hierarchy parents too (same reason as scripts: never dangle)
+  for(const n of nodes){
+    if(n.parentId) n.parentId = idMap.get(n.parentId) || null;
+  }
   const scripts = (src.scripts || []).map(s => ({
     ...s,
     targetNodeId: idMap.get(s.targetNodeId) || null,

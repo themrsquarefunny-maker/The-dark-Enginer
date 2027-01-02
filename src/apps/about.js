@@ -8,7 +8,7 @@ export function mount(root){
     el('div', { class:'about-inner' },
       el('div', { class:'menu-logo', html: logo(72) }),
       el('h1', { class:'menu-title', text:'The Dark Enginer' }),
-      el('div', { class:'menu-ver', text:'Alpha 0.3.6' }),
+      el('div', { class:'menu-ver', text:'Alpha 0.3.7' }),
       el('p', { text:'An experimental game engine built around a block-based Visual Scripting system, a future native scripting language, and an optimized runtime. This build is the first functional interface: main menu, project manager and the initial editor.' }),
       el('ul', { class:'about-list' },
         li('Main menu with project library, recents and search'),
