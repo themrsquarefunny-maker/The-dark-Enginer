@@ -509,3 +509,67 @@ select.tok-in{flex:0 0 auto; padding-right:22px}
   .bl-head .input{width:100%}
   .bl-body{padding:12px}
 }
+
+/* =========================================================
+   Alpha 0.3.8 — storage, autosave, typed variables, assets
+   ========================================================= */
+
+/* editor loading shell (async project load) */
+.ed-loading{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--txt3)}
+
+/* save status chip (navbar): Saving… · Saved HH:MM · Save failed */
+.save-state{min-width:0; max-width:160px; overflow:hidden}
+.save-state .save-state-txt{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.save-state.busy{color:var(--txt2); font-style:italic}
+.save-state.bad{color:var(--warn, #e6b455)}
+
+/* typed variable declaration */
+.blk-ann{display:flex; gap:6px; flex-wrap:wrap; padding:6px 10px 2px; border-top:1px dashed var(--line)}
+.ann-chip{display:inline-flex; align-items:center; gap:6px; padding:3px 9px; border-radius:999px;
+  border:1px solid var(--line); background:var(--bg1); color:var(--txt3); font:inherit; font-size:12px; cursor:pointer}
+.ann-chip:hover{border-color:var(--line3)}
+.ann-chip.on{border-color:var(--accent, #7aa2ff); color:var(--txt); background:color-mix(in srgb, var(--accent, #7aa2ff) 14%, transparent)}
+.ann-badge{font-family:var(--mono); font-weight:600; font-size:11.5px}
+.sv-atload{color:var(--txt2); border:1px solid var(--line); border-radius:999px; padding:1px 7px}
+
+/* resource paths (readonly) */
+.res-path{font-family:var(--mono); font-size:12px; min-width:130px; max-width:210px; color:var(--txt2)}
+.res-path.missing{border-color:var(--warn, #e6b455); color:var(--warn, #e6b455)}
+
+/* structured expression editor */
+.exp{display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0}
+.exp-fields{display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0}
+.exp-operand{display:inline-flex; align-items:center; gap:4px}
+.exp .input.tok-in{max-width:150px}
+.vv{display:inline-flex; align-items:center; gap:6px; min-width:0}
+
+/* properties: script variables (@see) */
+.prop-scriptvars{display:flex; flex-direction:column; gap:10px}
+.sv-row{border:1px solid var(--line); border-radius:var(--r-md); padding:8px 10px; display:flex; flex-direction:column; gap:6px; background:var(--bg1)}
+.sv-head{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.sv-name{font-family:var(--mono); font-weight:600; font-size:13px}
+.sv-type{font-family:var(--mono); font-size:11.5px; color:var(--txt3); border:1px solid var(--line); border-radius:4px; padding:1px 6px}
+.sv-script{margin-left:auto; font-size:11.5px}
+.sv-editor .input{max-width:100%}
+.prop-img-info{padding:4px 2px; font-size:12px; word-break:break-all}
+.prop-img-info.missing{color:var(--warn, #e6b455)}
+
+/* full-screen Assets browser (same layer as the block library) */
+.aslib{position:fixed; top:0; right:0; bottom:0; left:0; z-index:85;
+  background:var(--bg0); color:var(--txt); display:flex; flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.as-body{flex:1; overflow-y:auto; padding:16px; display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:12px; align-content:start}
+.as-card{display:flex; flex-direction:column; gap:8px; border:1px solid var(--line); border-radius:var(--r-md);
+  background:var(--bg1); padding:10px}
+.as-card.current{border-color:var(--accent, #7aa2ff)}
+.as-thumb{height:110px; border-radius:calc(var(--r-md) - 3px); background:
+  repeating-conic-gradient(color-mix(in srgb, var(--txt) 4%, transparent) 0% 25%, transparent 0% 50%) 50% / 16px 16px,
+  var(--bg2); display:flex; align-items:center; justify-content:center; overflow:hidden}
+.as-thumb img{max-width:100%; max-height:100%; object-fit:contain}
+.as-thumb-missing{color:var(--warn, #e6b455); display:flex}
+.as-main{min-width:0}
+.as-name{font-family:var(--mono); font-size:12.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.as-meta{color:var(--txt3); font-size:11.5px; margin-top:2px}
+.as-actions{display:flex; gap:6px; flex-wrap:wrap}
+.folder-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px}
+@media(max-width:700px){ .as-body{grid-template-columns:1fr 1fr} .save-state{display:none} }

@@ -5,6 +5,7 @@
 // committed to history once per gesture. Pinch-zoom and wheel-zoom are
 // supported; two-finger input always wins over single-pointer gestures.
 import { el, clear, clamp } from '../../ui/dom.js';
+import { assetImgEl } from '../../core/assets.js';
 import { icon } from '../../ui/icons.js';
 import { loadSettings } from '../../core/settings.js';
 import { nodeAbsOffset, drawOrder } from '../../core/project.js';
@@ -25,9 +26,11 @@ export function applyNodeStyle(elm, n, off){
 }
 
 // type-aware content for a node element (shared by editor viewport + preview)
-export function nodeContentEl(n){
+// 0.3.8: node.src is an asset reference (res://Assets/…) resolved through
+// the shared, deduplicated asset store; plain URLs pass through untouched.
+export function nodeContentEl(n, projectId){
   if(n.type === 'image'){
-    if(n.src) return el('img', { src: n.src, alt: n.name, decoding:'async', draggable:'false' });
+    if(n.src) return assetImgEl(projectId || n.__pid || '', n.src, { alt: n.name });
     return el('div', { class:'vp-emptyimg' },
       el('span', { html: icon('image', 20) }),
       el('span', { text:'No image assigned' }));
@@ -43,10 +46,10 @@ export function nodeContentEl(n){
   return el('div', { class:'vp-emptyimg' }, el('span', { text: n.name }));
 }
 
-export function buildNodeEl(node, { interactive = false, onPointerDown, onHandleDown, onRotateDown, offset } = {}){
+export function buildNodeEl(node, { interactive = false, onPointerDown, onHandleDown, onRotateDown, offset, projectId } = {}){
   const d = el('div', { class:'vp-node t-' + node.type, dataset:{ id: node.id } });
   applyNodeStyle(d, node, offset);
-  d.append(nodeContentEl(node));
+  d.append(nodeContentEl(node, projectId));
   if(interactive){
     d.addEventListener('pointerdown', (e) => onPointerDown(e, node, d));
     const corners = ['tl', 'tr', 'bl', 'br'];
@@ -144,6 +147,7 @@ export function mountViewport(host, ctrl){
       onHandleDown: onHandleDown,
       onRotateDown: onRotateDown,
       offset: nodeAbsOffset(node, byIdMap()),
+      projectId: project.id,
     });
   }
   // re-append elements in draw order (parents before children, siblings in
@@ -445,7 +449,7 @@ export function mountViewport(host, ctrl){
         const CONTENT_KEYS = ['src', 'text', 'color', 'textColor'];
         if(d.patch && Object.keys(d.patch).some(k => CONTENT_KEYS.indexOf(k) >= 0)){
           if(e2.firstChild) e2.removeChild(e2.firstChild);
-          e2.insertBefore(nodeContentEl(n), e2.firstChild);
+          e2.insertBefore(nodeContentEl(n, ctrl.project.id), e2.firstChild);
         }
         // hierarchy changes: re-order; position/size changes: keep the whole
         // subtree glued to its parent (children never disconnect)

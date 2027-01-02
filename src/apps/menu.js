@@ -3,7 +3,7 @@ import { el, clear, relTime } from '../ui/dom.js';
 import { icon, logo } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
 import { navigate } from './router.js';
-import { getIndex } from '../core/storage.js';
+import { listProjects, initStorage } from '../core/storage.js';
 import { createProjectFlow } from './create-project.js';
 
 export function mount(root){
@@ -11,9 +11,10 @@ export function mount(root){
   const recentWrap = el('div', { class:'menu-sub' });
   recentWrap.hidden = true;
 
-  function renderRecent(){
+  async function renderRecent(){
     clear(recentWrap);
-    const rec = getIndex()
+    await initStorage();
+    const rec = (await listProjects())
       .slice()
       .sort((a, b) => (b.lastOpenedAt || b.updatedAt) - (a.lastOpenedAt || a.updatedAt))
       .slice(0, 4);
@@ -66,9 +67,9 @@ export function mount(root){
     el('div', { class:'menu-inner' },
       el('div', { class:'menu-logo', html: logo(84) }),
       el('h1', { class:'menu-title', text:'The Dark Enginer' }),
-      el('div', { class:'menu-ver', text:'Alpha 0.3.7' }),
+      el('div', { class:'menu-ver', text:'Alpha 0.3.8' }),
       list,
-      el('div', { class:'menu-foot hint', text:'Projects are stored locally on this device. Nothing leaves your browser.' })
+      el('div', { class:'menu-foot hint', text:'Projects and assets are stored locally on this device (IndexedDB). Nothing leaves your browser.' })
     )
   ));
 

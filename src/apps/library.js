@@ -5,7 +5,7 @@ import { toast } from '../ui/toast.js';
 import { confirmDialog, promptDialog, openPopover } from '../ui/modal.js';
 import { navigate } from './router.js';
 import { bus } from '../core/events.js';
-import { getIndex, renameProject, duplicateProject, deleteProject, storageAvailable } from '../core/storage.js';
+import { listProjects, initStorage, renameProject, duplicateProject, deleteProject, backendName } from '../core/storage.js';
 import { createProjectFlow } from './create-project.js';
 
 const SORTERS = {
@@ -75,13 +75,13 @@ export function mount(root){
       { label:'Rename', icon:'pencil', onClick: async () => {
           const v = await promptDialog({ title:'Rename Project', value: entry.name, confirmLabel:'Rename' });
           if(v && v !== entry.name){
-            try{ renameProject(entry.id, v); }
-            catch{ toast('Storage is full — could not rename.', { kind:'warn' }); }
+            try{ await renameProject(entry.id, v); }
+            catch(err){ toast('Could not rename — ' + (err && err.message ? err.message : 'storage error') + '.', { kind:'warn' }); }
           }
         } },
-      { label:'Duplicate / Copy', icon:'copy', onClick: () => {
-          try{ duplicateProject(entry.id); toast('Project duplicated.', { kind:'success' }); }
-          catch{ toast('Storage is full — could not duplicate.', { kind:'warn' }); }
+      { label:'Duplicate / Copy', icon:'copy', onClick: async () => {
+          try{ await duplicateProject(entry.id); toast('Project duplicated.', { kind:'success' }); }
+          catch(err){ toast('Could not duplicate — ' + (err && err.message ? err.message : 'storage error') + '.', { kind:'warn' }); }
         } },
       { type:'sep' },
       { label:'Delete', icon:'trash', danger:true, onClick: async () => {
@@ -90,13 +90,17 @@ export function mount(root){
             message:`“${entry.name}” and all of its saved data will be permanently removed. This cannot be undone.`,
             confirmLabel:'Delete project',
           });
-          if(ok){ deleteProject(entry.id); toast('Project deleted.', { kind:'success' }); }
+          if(ok){
+            try{ await deleteProject(entry.id); toast('Project deleted.', { kind:'success' }); }
+            catch(err){ toast('Could not delete — ' + (err && err.message ? err.message : 'storage error') + '.', { kind:'warn' }); }
+          }
         } },
     ]);
   }
 
-  function render(){
-    const all = getIndex();
+  async function render(){
+    await initStorage();
+    const all = await listProjects();
     let list = all;
     if(state.q) list = list.filter(e => e.name.toLowerCase().includes(state.q));
     list = list.slice().sort((SORTERS[state.sort] || SORTERS.modified).fn);
@@ -105,9 +109,9 @@ export function mount(root){
     if(!all.length){
       clear(body);
       body.append(emptyState('layout', 'No projects yet',
-        storageAvailable
+        backendName === 'indexeddb'
           ? 'Create your first project to start building in the editor.'
-          : 'Local storage is unavailable in this context — projects last for this session only.',
+          : 'Persistent storage is unavailable in this context — projects last for this session only.',
         el('button', { class:'btn primary', type:'button', onclick: () => createProjectFlow() },
           el('span', { html: icon('plus', 16) }), el('span', { text:'Create Project' }))
       ));
@@ -140,7 +144,8 @@ export function mount(root){
     body
   ));
 
-  const off = bus.on('projects:changed', render);
+  const off = bus.on('projects:changed', () => { render(); });
+  const offReady = bus.on('storage:ready', () => { render(); });
   render();
-  return { destroy(){ off(); } };
+  return { destroy(){ off(); offReady(); } };
 }

@@ -10,7 +10,19 @@ import { toast } from '../../ui/toast.js';
 import { openPopover } from '../../ui/modal.js';
 import { listNodeTypes, NODE_TYPES, drawOrder } from '../../core/project.js';
 import { mountScriptsSection } from './scripteditor.js';
-import { processImageFile } from './imageimport.js';
+import { bus } from '../../core/events.js';
+import { listProjectAssets } from '../../core/storage.js';
+import { importImageFile, replaceAsset, assetImgEl, scanProjectRefs, makeRef, ACCEPT_ATTR } from '../../core/assets.js';
+import { collectVars, VAR_TYPES, VAR_TYPE_INFO, ANNOTATIONS } from '../../core/scripts.js';
+import { varValueInput, coerceVarValue } from './varvalue.js';
+import { openAssetBrowser } from './assetpicker.js';
+
+function fmtSize(bytes){
+  if(bytes == null) return '';
+  if(bytes < 1024) return bytes + ' B';
+  if(bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+}
 
 // Node-type creation flows (registry-driven). Image nodes are created
 // EMPTY — the image is assigned afterwards in Properties.
@@ -33,6 +45,13 @@ function nodeDepth(n, byId){
 export function mountPanel(host, ctrl){
   const project = ctrl.project;
   let scriptApi = null; // assigned after mount; actions run lazily
+  let assetNamesSet = new Set();
+  async function refreshAssetNames(){
+    const assets = await listProjectAssets(project.id);
+    assetNamesSet = new Set(assets.map(a => a.name));
+  }
+  refreshAssetNames();
+  const offAssets = bus.on('assets:changed', () => { refreshAssetNames(); });
 
   // ---------- section nav ----------
   const SECTIONS = [
@@ -239,13 +258,27 @@ export function mountPanel(host, ctrl){
   }
 
   // ---- IMAGE resource section (Image nodes only) ----
+  // 0.3.8: images are project ASSETS (content-deduplicated, stored once in
+  // IndexedDB and referenced as res://Assets/<exact filename>). Importing,
+  // choosing, replacing and removing all act on the real asset store.
   function imageSection(n){
     const body = el('div', { class:'prop-img' });
     if(n.src){
-      body.append(el('img', { class:'prop-img-thumb', src: n.src, alt:'Assigned image', decoding:'async' }));
+      body.append(assetImgEl(project.id, n.src, { className:'prop-img-thumb', alt:'Assigned image' }));
+      const info = el('div', { class:'prop-img-info hint', text: n.src });
+      if(n.src.startsWith('res://Assets/')){
+        listProjectAssets(project.id).then((list) => {
+          const a = list.find(x => makeRef(x.name) === n.src);
+          if(a){ info.textContent = a.name + ' · .' + a.ext + ' · ' + fmtSize(a.size) + (a.w ? (' · ' + a.w + '×' + a.h) : ''); }
+          else { info.textContent = 'Missing asset — “' + n.src.slice(11) + '” is not in the project assets. Choose a replacement below.'; info.classList.add('missing'); }
+        });
+      }
+      body.append(info);
       body.append(el('div', { class:'prop-img-actions' },
         el('button', { class:'btn sm', type:'button', onclick: () => importImage(n) },
-          el('span', { html: icon('image', 14) }), el('span', { text:'Replace image' })),
+          el('span', { html: icon('image', 14) }), el('span', { text:'Replace with file' })),
+        el('button', { class:'btn ghost sm', type:'button', onclick: () => chooseAsset(n) },
+          el('span', { text:'Choose asset…' })),
         el('button', { class:'btn ghost sm', type:'button', onclick: () => {
             ctrl.clearNodeImage(n.id);
             renderInspector();
@@ -254,32 +287,47 @@ export function mountPanel(host, ctrl){
       body.append(el('div', { class:'prop-img-empty' },
         el('span', { class:'e-ic', html: icon('image', 26) }),
         el('span', { text:'No image assigned' }),
-        el('span', { class:'hint', text:'The node renders as an empty placeholder until you assign an image.' }),
+        el('span', { class:'hint', text:'Import a file (PNG/JPG/JPEG/WEBP) or pick an existing project asset.' }),
         el('button', { class:'btn sm', type:'button', onclick: () => importImage(n) },
-          el('span', { html: icon('plus', 14) }), el('span', { text:'Import image' }))));
+          el('span', { html: icon('plus', 14) }), el('span', { text:'Import image' })),
+        el('button', { class:'btn ghost sm', type:'button', onclick: () => chooseAsset(n) },
+          el('span', { text:'Choose asset…' }))));
     }
-    return group('Image', 'Stored locally inside the project. Large images are downscaled automatically.', body);
+    return group('Image', 'Stored once in the project assets and deduplicated by content — identical files never take space twice.', body);
   }
 
   function importImage(n){
     const inp = document.createElement('input');
     inp.type = 'file';
-    inp.accept = 'image/*';
+    inp.accept = ACCEPT_ATTR;
     inp.onchange = async () => {
       const f = inp.files && inp.files[0];
       inp.remove();
       if(!f) return;
       try{
-        const r = await processImageFile(f);
-        ctrl.setNodeImage(n.id, r.src);
+        // replacing an existing assignment with a NEW file goes through the
+        // asset store; the reference always uses the exact filename
+        const { ref } = await importImageFile(project.id, f);
+        ctrl.setNodeImage(n.id, ref);
         renderInspector();
-        toast('Image assigned.', { kind:'success' });
+        toast('Image assigned as ' + ref.slice(11) + '.', { kind:'success' });
       }catch(err){
-        if(err && err.code === 'too-large') toast('Image is too large for local storage — try a smaller file.', { kind:'warn' });
+        if(err && err.code === 'unsupported-format') toast('The file is not PNG/JPG/JPEG/WEBP.', { kind:'warn' });
         else toast('Could not import this image.', { kind:'warn' });
       }
     };
     inp.click();
+  }
+
+  function chooseAsset(n){
+    openAssetBrowser({
+      project, mode:'pick', currentRef: n.src,
+      onPick: ({ ref }) => {
+        ctrl.setNodeImage(n.id, ref);
+        renderInspector();
+        toast('Asset assigned.', { kind:'success' });
+      },
+    });
   }
 
   // ---- appearance (Control / Button) ----
@@ -360,6 +408,82 @@ export function mountPanel(host, ctrl){
     body.append(actions);
 
     return group('SCRIPT DEL NODO', 'Scripts extend this node; their Extend block reflects its type automatically.', body);
+  }
+
+  // ---- SCRIPT VARIABLES (@see integration) ----
+  // Variables declared with the @see annotation in scripts assigned to this
+  // node are exposed here — name, type and current value, with the right
+  // editor per type. Editing updates the block (and the open script editor
+  // through scripts:changed); removing @see removes the row without
+  // touching the stored value.
+  function exposedVars(n){
+    const out = [];
+    for(const s of (project.scripts || [])){
+      if(s.targetNodeId !== n.id) continue;
+      for(const v of collectVars(s)){
+        if(v.ann && v.ann.see) out.push({ script: s, ...v });
+      }
+    }
+    return out;
+  }
+
+  function scriptVariablesSection(n){
+    const vars = exposedVars(n);
+    const body = el('div', { class:'prop-scriptvars' });
+    if(!vars.length){
+      body.append(el('div', { class:'hint', style:{ padding:'2px 2px 4px' },
+        text:'None — add a Variable block with the @see annotation to expose it here.' }));
+      return group('Script variables', 'Variables marked @see in this node’s scripts are editable without opening the script editor.', body);
+    }
+    for(const v of vars){
+      const row = el('div', { class:'sv-row' });
+      row.append(el('div', { class:'sv-head' },
+        el('span', { class:'sv-name', text: v.name }),
+        el('span', { class:'sv-type', text: v.vtype }),
+        v.ann.atload ? el('span', { class:'ann-badge sv-atload', title: ANNOTATIONS.atload.description, text:'@atload' }) : null,
+        el('span', { class:'sv-script hint', text: v.script.name })));
+      const editor = varValueInput({
+        project,
+        vtype: v.vtype,
+        value: v.value,
+        assetNames: assetNamesSet,
+        onChange: (val) => {
+          const block = findBlockById(v.script, v.blockId);
+          if(!block) return;
+          block.value = val;
+          ctrl.markDirty();
+          ctrl.busE.emit('scripts:changed', { source:'inspector' });
+        },
+      });
+      row.append(el('div', { class:'sv-editor' }, editor));
+      body.append(row);
+    }
+    return group('Script variables', 'Variables marked @see in this node’s scripts are editable without opening the script editor.', body);
+  }
+
+  function findBlockById(script, blockId){
+    const walk = (blocks) => {
+      for(const b of blocks){
+        if(b.id === blockId) return b;
+        if(b.children){
+          const r = walk(b.children);
+          if(r) return r;
+        }
+      }
+      return null;
+    };
+    return walk(script.blocks || []);
+  }
+
+  // rebuild only the Script variables group (keeps other inputs + focus)
+  function syncScriptVariables(){
+    const n = fields && fields.node;
+    if(!n) return;
+    const old = propsBody.querySelector('.prop-scriptvars');
+    if(!old) return;
+    if(old.contains(document.activeElement)) return; // never interrupt typing
+    const fresh = scriptVariablesSection(n);
+    old.parentNode.replaceChild(fresh, old);
   }
 
   // ---- inspector render ----
@@ -455,6 +579,7 @@ export function mountPanel(host, ctrl){
     }
 
     parts.push(scriptSection(n));
+    parts.push(scriptVariablesSection(n));
     parts.push(el('div', { class:'insp-hint', text:'Values apply on Enter or blur. Editing tools live above the viewport.' }));
 
     fields = { node: n, inputs };
@@ -500,18 +625,24 @@ export function mountPanel(host, ctrl){
     syncSelectionNodes();
     renderInspector();
   });
-  const offScripts = ctrl.busE.on('scripts:changed', () => {
+  const offScripts = ctrl.busE.on('scripts:changed', (d) => {
+    if(d && d.source === 'edit'){
+      // block-level edits inside the script workspace: refresh only the
+      // @see variables shown in the inspector (never a full rebuild)
+      if(active === 'props') syncScriptVariables();
+      return;
+    }
     // script assignments changed — refresh extend headers + subtitles,
     // and the inspector's SCRIPT DEL NODO section
     if(scriptApi) scriptApi.refreshTargets();
-    if(active === 'props') renderInspector();
+    if(active === 'props' && !(fields && propsBody.contains(document.activeElement))) renderInspector();
   });
 
   renderList();
   renderInspector();
   show('nodes');
 
-  return { destroy(){ offNp(); offSel(); offScripts(); if(scriptApi) scriptApi.destroy(); } };
+  return { destroy(){ offNp(); offSel(); offScripts(); offAssets(); if(scriptApi) scriptApi.destroy(); } };
 }
 
 function cap(s){ return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }

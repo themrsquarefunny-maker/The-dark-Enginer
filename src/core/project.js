@@ -113,7 +113,14 @@ export function createProject({ name = 'Untitled Project', presetId = '16-9' } =
     canvas: { width: preset.width, height: preset.height, background: '#0e0e10' },
     nodes: [],
     scripts: [],
+    settings: defaultProjectSettings(),
   };
+}
+
+// Per-project settings (Alpha 0.3.8): autosave defaults to ON, every 5
+// minutes. Stored with the project document; edited in Project Settings.
+export function defaultProjectSettings(){
+  return { autosaveEnabled: true, autosaveMinutes: 5 };
 }
 
 // Sanitizes persisted data before it reaches the app (bad files,
@@ -140,6 +147,17 @@ export function normalizeProject(raw){
     },
     nodes,
     scripts: sanitizeScripts(p.scripts, nodes),
+    settings: sanitizeSettings(p.settings),
+  };
+}
+
+function sanitizeSettings(raw){
+  const s = (raw && typeof raw === 'object') ? raw : {};
+  const d = defaultProjectSettings();
+  const minutes = clampInt(s.autosaveMinutes, 1, 60, d.autosaveMinutes);
+  return {
+    autosaveEnabled: s.autosaveEnabled !== false,
+    autosaveMinutes: minutes,
   };
 }
 
